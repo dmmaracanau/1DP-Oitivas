@@ -17,6 +17,7 @@ export interface MandadoPdfData {
   personName: string;
   address: string;
   phone: string;
+  additionalInfo?: string; // Informações adicionais inseridas abaixo do endereço e antes do comparecimento
   dateFormatted: string;
   timeFormatted: string;
   officerName: string;
@@ -57,6 +58,7 @@ export function extractMandadoData(oitiva: Oitiva, user?: UserProfile | null): M
     personName: oitiva.personName || '',
     address: formatAddressCompleto(oitiva),
     phone: oitiva.phone || '',
+    additionalInfo: oitiva.intimationAdditionalInfo || '',
     dateFormatted: formatDateExtenso(oitiva.date),
     timeFormatted: oitiva.time || '',
     officerName: offName,
@@ -328,7 +330,80 @@ export async function generateMandadoPdf(data: MandadoPdfData): Promise<jsPDF> {
   currentY = renderFormattedParagraph(doc, bodySpans, marginX, currentY, contentWidth, 4.6);
   currentY += 2;
 
+  const drawFooter = () => {
+    const footerY = 278;
+    doc.setDrawColor(200, 200, 200);
+    doc.setLineWidth(0.3);
+    doc.line(marginX, footerY - 5, pageWidth - marginX, footerY - 5);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(0, 0, 0);
+    doc.text('1ª Delegacia de Maracanaú – Polícia Civil do Estado do Ceará', pageWidth / 2, footerY, { align: 'center' });
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.text('Av. VI, 410, Jereissati I, Maracanaú/CE, CEP: 61.900-670, Fone: (85) 3101-7344', pageWidth / 2, footerY + 3.5, { align: 'center' });
+    doc.text('Email: 1dpmaracanau@pc.ce.gov.br  |  Site: www.policiacivil.ce.gov.br', pageWidth / 2, footerY + 7, { align: 'center' });
+
+    const barY = footerY + 9.5;
+    doc.setFillColor(0, 134, 67);
+    doc.rect(marginX, barY, contentWidth * 0.35, 1.2, 'F');
+    doc.setFillColor(249, 178, 51);
+    doc.rect(marginX + (contentWidth * 0.35), barY, contentWidth * 0.30, 1.2, 'F');
+    doc.setFillColor(0, 134, 67);
+    doc.rect(marginX + (contentWidth * 0.65), barY, contentWidth * 0.35, 1.2, 'F');
+  };
+
+  // 5.1 Informações Adicionais (logo abaixo do segundo parágrafo / endereço e antes do parágrafo de comparecimento)
+  const cleanAdditionalInfo = (data.additionalInfo || '').trim();
+  if (cleanAdditionalInfo) {
+    if (currentY > 258) {
+      drawFooter();
+      doc.addPage();
+      currentY = 20;
+    }
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.5);
+    doc.setTextColor(0, 0, 0);
+
+    doc.text('Informações Adicionais:', marginX, currentY);
+    currentY += 4.8;
+
+    const paragraphs = cleanAdditionalInfo.split(/\r?\n/);
+    for (let pIdx = 0; pIdx < paragraphs.length; pIdx++) {
+      const pText = paragraphs[pIdx].trim();
+      if (!pText) {
+        currentY += 2.4;
+        continue;
+      }
+      const wrappedLines: string[] = doc.splitTextToSize(pText, contentWidth);
+      for (const line of wrappedLines) {
+        if (currentY > 266) {
+          drawFooter();
+          doc.addPage();
+          currentY = 20;
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(10.5);
+          doc.setTextColor(0, 0, 0);
+        }
+        doc.text(line, marginX, currentY);
+        currentY += 4.8;
+      }
+    }
+    currentY += 2;
+  }
+
   // 6. Date and Time (com data e horário em negrito e sublinhados)
+  if (currentY > 258) {
+    drawFooter();
+    doc.addPage();
+    currentY = 20;
+  }
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9.5);
+  doc.setTextColor(0, 0, 0);
   const timeDisplay = data.timeFormatted ? `${data.timeFormatted} hrs` : '_____:_____ hrs';
   const dateSpans: TextSpan[] = [
     { text: 'O intimado deverá comparecer no dia ' },
@@ -340,6 +415,14 @@ export async function generateMandadoPdf(data: MandadoPdfData): Promise<jsPDF> {
 
   currentY = renderFormattedParagraph(doc, dateSpans, marginX, currentY, contentWidth, 4.6);
   currentY += 3;
+
+  // Ajuste dinâmico de espaçamento para manter assinatura, contra-fé e rodapé organizados mesmo com texto adicional
+  const isTightPage = currentY > 198 && currentY <= 216;
+  if (currentY > 216) {
+    drawFooter();
+    doc.addPage();
+    currentY = 22;
+  }
 
   // 7. Important instruction & Tentativa de Intimação (Xª TENTATIVA DE INTIMAÇÃO)
   doc.setFont('helvetica', 'bold');
@@ -354,12 +437,12 @@ export async function generateMandadoPdf(data: MandadoPdfData): Promise<jsPDF> {
   doc.text(attemptStr, pageWidth / 2, currentY, { align: 'center' });
 
   // 8. Sign-off & Delegate Signature
-  currentY += 8;
+  currentY += isTightPage ? 5.5 : 8;
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9.5);
   doc.text('Atenciosamente,', marginX, currentY);
 
-  currentY += 14;
+  currentY += isTightPage ? 9.5 : 14;
   const sigLineWidth = 75;
   const sigStartX = (pageWidth - sigLineWidth) / 2;
   doc.setLineWidth(0.3);
@@ -380,52 +463,31 @@ export async function generateMandadoPdf(data: MandadoPdfData): Promise<jsPDF> {
   doc.text(sigSub, pageWidth / 2, currentY, { align: 'center' });
 
   // 9. Receipt / Contra-fé section
-  currentY += 7.5;
+  currentY += isTightPage ? 4.5 : 7.5;
   doc.setDrawColor(180, 180, 180);
   doc.setLineWidth(0.3);
   doc.line(marginX, currentY, pageWidth - marginX, currentY);
 
-  currentY += 4.5;
+  currentY += isTightPage ? 4 : 4.5;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8.5);
   doc.text('INTIMADO(A): Recebi uma via deste mandado em _____/______/_______', marginX, currentY);
 
-  currentY += 5;
+  currentY += isTightPage ? 4.2 : 5;
   doc.setFont('helvetica', 'normal');
   doc.text('Assinatura Intimado(a): ____________________________________________________', marginX, currentY);
 
-  currentY += 5;
+  currentY += isTightPage ? 4.2 : 5;
   doc.setFontSize(8);
   doc.text('(   ) Não reside no endereço.                 (   ) Pessoa não foi encontrada.', marginX, currentY);
-  currentY += 4;
+  currentY += isTightPage ? 3.6 : 4;
   doc.text('(   ) Endereço inexistente.                    (   ) Recusou-se a assinar ou a receber.', marginX, currentY);
 
-  currentY += 5.5;
+  currentY += isTightPage ? 4.2 : 5.5;
   doc.text('Policial encarregado: ___________________________________ em ______/______/_______', marginX, currentY);
 
-  // 10. Footer info
-  const footerY = 278;
-  doc.setDrawColor(200, 200, 200);
-  doc.setLineWidth(0.3);
-  doc.line(marginX, footerY - 5, pageWidth - marginX, footerY - 5);
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8);
-  doc.text('1ª Delegacia de Maracanaú – Polícia Civil do Estado do Ceará', pageWidth / 2, footerY, { align: 'center' });
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.5);
-  doc.text('Av. VI, 410, Jereissati I, Maracanaú/CE, CEP: 61.900-670, Fone: (85) 3101-7344', pageWidth / 2, footerY + 3.5, { align: 'center' });
-  doc.text('Email: 1dpmaracanau@pc.ce.gov.br  |  Site: www.policiacivil.ce.gov.br', pageWidth / 2, footerY + 7, { align: 'center' });
-
-  // CE decorative color bar (Green / Gold / Green)
-  const barY = footerY + 9.5;
-  doc.setFillColor(0, 134, 67); // Green #008643
-  doc.rect(marginX, barY, contentWidth * 0.35, 1.2, 'F');
-  doc.setFillColor(249, 178, 51); // Gold #f9b233
-  doc.rect(marginX + (contentWidth * 0.35), barY, contentWidth * 0.30, 1.2, 'F');
-  doc.setFillColor(0, 134, 67); // Green #008643
-  doc.rect(marginX + (contentWidth * 0.65), barY, contentWidth * 0.35, 1.2, 'F');
+  // 10. Footer info (drawn on final page)
+  drawFooter();
 
   return doc;
 }

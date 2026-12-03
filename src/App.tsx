@@ -190,17 +190,17 @@ export default function App() {
   };
 
   const handleSelectOitiva = (oitiva: Oitiva) => {
-    setSelectedOitiva(oitiva);
+    setSelectedOitiva(oitivas.find(o => o.id === oitiva.id) || oitiva);
     setIsDetailModalOpen(true);
   };
 
   const handleOpenPrintIntimacao = (oitiva: Oitiva) => {
-    setSelectedOitivaForIntimacao(oitiva);
+    setSelectedOitivaForIntimacao(oitivas.find(o => o.id === oitiva.id) || oitiva);
     setIsPrintIntimacaoModalOpen(true);
   };
 
   const handleOpenWhatsApp = (oitiva: Oitiva) => {
-    setSelectedOitivaForWhatsApp(oitiva);
+    setSelectedOitivaForWhatsApp(oitivas.find(o => o.id === oitiva.id) || oitiva);
     setIsWhatsAppModalOpen(true);
   };
 
@@ -589,7 +589,7 @@ export default function App() {
       />
 
       <OitivaDetailModal
-        oitiva={selectedOitiva}
+        oitiva={selectedOitiva ? (oitivas.find(o => o.id === selectedOitiva.id) || selectedOitiva) : null}
         allOitivas={oitivas}
         user={user}
         isOpen={isDetailModalOpen}

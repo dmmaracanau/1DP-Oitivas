@@ -9,7 +9,8 @@ import {
   Download,
   Phone,
   UserCheck,
-  Hash
+  Hash,
+  FilePlus2
 } from 'lucide-react';
 import { Oitiva, UserProfile } from '../types/oitiva';
 import { 
@@ -23,9 +24,11 @@ import { OfficialCeHeader } from './OfficialCeHeader';
 import { DelegadoSelectorModal } from './DelegadoSelectorModal';
 import { WhatsAppShareModal } from './WhatsAppShareModal';
 import { IntimationNumberPromptModal } from './IntimationNumberPromptModal';
+import { AdditionalInfoModal } from './AdditionalInfoModal';
 import { DelegadoInfo, delegadoService } from '../services/delegadoService';
 import { downloadMandadoPdf, MandadoPdfData } from '../utils/pdfGenerator';
 import { oitivaService, DEFAULT_SHARED_GUEST_UID } from '../services/oitivaService';
+import { useTheme } from '../context/ThemeContext';
 
 interface PrintIntimacaoModalProps {
   isOpen: boolean;
@@ -42,6 +45,7 @@ export const PrintIntimacaoModal: React.FC<PrintIntimacaoModalProps> = ({
   user,
   onMarkIntimationSent
 }) => {
+  const { isDark } = useTheme();
   const currentYear = new Date().getFullYear();
 
   // Editable fields for custom adjustments before printing or downloading
@@ -52,6 +56,7 @@ export const PrintIntimacaoModal: React.FC<PrintIntimacaoModalProps> = ({
   const [personName, setPersonName] = useState('');
   const [address, setAddress] = useState('');
   const [phone, setPhone] = useState('');
+  const [additionalInfo, setAdditionalInfo] = useState('');
   const [dateFormatted, setDateFormatted] = useState('');
   const [timeFormatted, setTimeFormatted] = useState('');
   const [officerName, setOfficerName] = useState('');
@@ -61,6 +66,7 @@ export const PrintIntimacaoModal: React.FC<PrintIntimacaoModalProps> = ({
   const [copied, setCopied] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
+  const [isAdditionalInfoModalOpen, setIsAdditionalInfoModalOpen] = useState(false);
   const [isDelegadoModalOpen, setIsDelegadoModalOpen] = useState(false);
   const [isWhatsAppModalOpen, setIsWhatsAppModalOpen] = useState(false);
   const [isPromptModalOpen, setIsPromptModalOpen] = useState(false);
@@ -93,6 +99,9 @@ export const PrintIntimacaoModal: React.FC<PrintIntimacaoModalProps> = ({
       // Phone
       setPhone(oitiva.phone || '');
 
+      // Additional Info
+      setAdditionalInfo(oitiva.intimationAdditionalInfo || '');
+
       // Date formatted
       setDateFormatted(formatDateExtenso(oitiva.date));
 
@@ -124,16 +133,32 @@ export const PrintIntimacaoModal: React.FC<PrintIntimacaoModalProps> = ({
     setOfficerCargo(delegado.cargo || 'Delegado de Polícia Civil');
   };
 
+  const handleSaveAdditionalInfo = async (newInfo: string) => {
+    setAdditionalInfo(newInfo);
+    if (oitiva) {
+      try {
+        const currentUid = user?.uid || oitiva.uid || DEFAULT_SHARED_GUEST_UID;
+        await oitivaService.update(oitiva.id, { intimationAdditionalInfo: newInfo }, currentUid);
+      } catch (err) {
+        console.warn('Não foi possível persistir informações adicionais no banco:', err);
+      }
+    }
+  };
+
   const executeDownloadPdf = async (num: string, attempt: number) => {
     const finalNumber = formatIntimationNumberDisplay(num);
     setIntimationNumber(finalNumber);
     setAttemptNumber(attempt);
 
-    // Save intimation number on oitiva in background
+    // Save intimation number and additional info on oitiva in background
     if (oitiva) {
       try {
         const currentUid = user?.uid || oitiva.uid || DEFAULT_SHARED_GUEST_UID;
-        await oitivaService.update(oitiva.id, { intimationNumber: finalNumber }, currentUid);
+        await oitivaService.update(
+          oitiva.id,
+          { intimationNumber: finalNumber, intimationAdditionalInfo: additionalInfo.trim() },
+          currentUid
+        );
       } catch (err) {
         console.warn('Não foi possível persistir número da intimação no banco:', err);
       }
@@ -147,6 +172,7 @@ export const PrintIntimacaoModal: React.FC<PrintIntimacaoModalProps> = ({
       personName,
       address,
       phone,
+      additionalInfo: additionalInfo.trim(),
       dateFormatted,
       timeFormatted,
       officerName,
@@ -194,7 +220,7 @@ A Polícia Civil do Estado do Ceará, por intermédio do Delegado de Polícia Ci
 DETERMINA, ao(à) Oficial(a) Investigador(a) de Polícia Civil ou a quem este mandado for entregue, que proceda à INTIMAÇÃO de: ${personName || '______________________________________________________'},
 residente em: ${address || '___________________________________________________________________'},
 telefone: ${phone || '(  ) __________-_________'}, para comparecer à 1ª DELEGACIA DE POLICIA CIVIL DE MARACANAÚ, situado(a) na AVENIDA VI, Nº 410, CONJUNTO JEREISSATE I, CEP 61.900-670, MARACANAÚ/CE, tel. (85) 3101-7344.
-
+${additionalInfo.trim() ? `\nInformações Adicionais:\n${additionalInfo.trim()}\n` : ''}
 O intimado deverá comparecer no dia ${dateFormatted}, às ${timeFormatted ? `${timeFormatted} hrs` : '_____:_____ hrs'}, para oitiva em procedimento policial.
 
 TRAZER DOCUMENTO DE IDENTIFICAÇÃO E VIA DA INTIMAÇÃO.
@@ -286,6 +312,32 @@ Policial encarregado: ___________________________________ em ______/______/_____
               >
                 <Edit3 className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">{isEditing ? 'Visualizar' : 'Editar Dados'}</span>
+              </button>
+
+              <button
+                id="btn-add-additional-info-pdf"
+                type="button"
+                onClick={() => setIsAdditionalInfoModalOpen(true)}
+                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold border-2 transition-all cursor-pointer shadow-md ${
+                  additionalInfo.trim()
+                    ? isDark
+                      ? 'bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-black border-amber-300 shadow-amber-950/60'
+                      : 'bg-amber-300 hover:bg-amber-400 text-amber-950 border-amber-500 shadow-amber-200/70'
+                    : isDark
+                      ? 'bg-gradient-to-r from-amber-500/25 to-orange-500/20 hover:from-amber-500/40 hover:to-orange-500/35 text-amber-200 border-amber-400/80 shadow-amber-950/40'
+                      : 'bg-amber-100 hover:bg-amber-200 text-amber-950 border-amber-500 shadow-amber-200/50'
+                }`}
+                title="Adicionar informações extras logo após o endereço no Mandado PDF"
+              >
+                <FilePlus2 className="w-3.5 h-3.5 shrink-0" />
+                <span>Adicionar Informações</span>
+                {additionalInfo.trim() && (
+                  <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-black ${
+                    isDark ? 'bg-black/20 text-black' : 'bg-amber-950/15 text-amber-950'
+                  }`}>
+                    ✓
+                  </span>
+                )}
               </button>
 
               <button
@@ -451,6 +503,18 @@ Policial encarregado: ___________________________________ em ______/______/_____
                   </button>
                 </div>
               </div>
+              <div className="sm:col-span-2 md:col-span-4">
+                <label className="block text-[11px] font-bold text-amber-300 mb-1">
+                  Informações Adicionais no PDF (logo após o endereço e antes da data de comparecimento)
+                </label>
+                <textarea
+                  rows={2}
+                  value={additionalInfo}
+                  onChange={(e) => setAdditionalInfo(e.target.value)}
+                  placeholder="Opcional: adicione documentos a trazer, orientações ou observações extras..."
+                  className="w-full bg-[#110d1e] border-2 border-amber-500/40 focus:border-amber-400 rounded-xl px-3 py-1.5 text-white resize-y focus:outline-none"
+                />
+              </div>
             </div>
           )}
 
@@ -464,7 +528,7 @@ Policial encarregado: ___________________________________ em ______/______/_____
               style={{ fontFamily: '"Arial", "Helvetica", sans-serif', color: '#000000', lineHeight: '1.45' }}
             >
               {/* Top Area: Header + Body Content */}
-              <div className="space-y-5">
+              <div className={additionalInfo.trim() ? 'space-y-4' : 'space-y-5'}>
                 
                 {/* 1. Official Header at 80% Scale */}
                 <OfficialCeHeader scale={80} className="mb-3" />
@@ -515,6 +579,18 @@ Policial encarregado: ___________________________________ em ______/______/_____
                     {phone || '(  ) __________-_________'}
                   </strong>, para comparecer à <strong className="font-bold">1ª DELEGACIA DE POLICIA CIVIL DE MARACANAÚ</strong>, situado(a) na <strong className="font-bold">AVENIDA VI, Nº 410, CONJUNTO JEREISSATE I, CEP 61.900-670, MARACANAÚ/CE, tel. (85) 3101-7344</strong>.
                 </p>
+
+                {/* 5.1 Additional Information (Optional block inserted right after address and before date/time) */}
+                {additionalInfo.trim() && (
+                  <div className="text-black space-y-0.5">
+                    <p className="text-[13.5px] font-bold leading-snug">
+                      Informações Adicionais:
+                    </p>
+                    <p className="text-[13.5px] font-bold text-justify leading-relaxed whitespace-pre-line">
+                      {additionalInfo.trim()}
+                    </p>
+                  </div>
+                )}
 
                 {/* 6. Date and Time of Hearing (Com Data e Horário em Negrito e Sublinhados) */}
                 <p className="text-[12px] text-justify leading-relaxed text-black">
@@ -616,13 +692,36 @@ Policial encarregado: ___________________________________ em ______/______/_____
         user={user}
       />
 
+      {/* Modal de Informações Adicionais do Mandado (PDF) */}
+      <AdditionalInfoModal
+        isOpen={isAdditionalInfoModalOpen}
+        onClose={() => setIsAdditionalInfoModalOpen(false)}
+        initialValue={additionalInfo}
+        onSave={handleSaveAdditionalInfo}
+      />
+
       {/* Modal de Notificação WhatsApp com opção de envio do PDF */}
       <WhatsAppShareModal
         isOpen={isWhatsAppModalOpen}
         onClose={() => setIsWhatsAppModalOpen(false)}
-        oitiva={oitiva ? { ...oitiva, intimationNumber } : null}
+        oitiva={oitiva ? { ...oitiva, intimationNumber, intimationAdditionalInfo: additionalInfo } : null}
         user={user}
         onMarkIntimationSent={onMarkIntimationSent}
+        initialPdfOverrides={{
+          procedureRef,
+          oipInitials,
+          intimationNumber,
+          attemptNumber,
+          personName,
+          address,
+          phone,
+          additionalInfo,
+          dateFormatted,
+          timeFormatted,
+          officerName,
+          officerMatricula,
+          officerCargo
+        }}
       />
     </>
   );

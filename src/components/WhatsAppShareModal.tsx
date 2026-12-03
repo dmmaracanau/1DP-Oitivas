@@ -16,12 +16,17 @@ import {
   MapPin,
   Send,
   FileCheck2,
-  Hash
+  Hash,
+  Edit3,
+  FilePlus2
 } from 'lucide-react';
 import { Oitiva, UserProfile } from '../types/oitiva';
 import { 
   formatWhatsAppMessageText, 
   formatDateBR,
+  formatDateExtenso,
+  formatAddressCompleto,
+  getUserInitials,
   calculateAttemptNumber,
   formatIntimationNumberDisplay
 } from '../utils/formatters';
@@ -32,6 +37,7 @@ import {
 } from '../utils/pdfGenerator';
 import { DelegadoSelectorModal } from './DelegadoSelectorModal';
 import { IntimationNumberPromptModal } from './IntimationNumberPromptModal';
+import { AdditionalInfoModal } from './AdditionalInfoModal';
 import { DelegadoInfo, delegadoService } from '../services/delegadoService';
 import { oitivaService, DEFAULT_SHARED_GUEST_UID } from '../services/oitivaService';
 import { useTheme } from '../context/ThemeContext';
@@ -42,6 +48,7 @@ interface WhatsAppShareModalProps {
   oitiva: Oitiva | null;
   user: UserProfile | null;
   onMarkIntimationSent?: (oitivaId: string) => void;
+  initialPdfOverrides?: Partial<MandadoPdfData>;
 }
 
 export const WhatsAppShareModal: React.FC<WhatsAppShareModalProps> = ({
@@ -49,7 +56,8 @@ export const WhatsAppShareModal: React.FC<WhatsAppShareModalProps> = ({
   onClose,
   oitiva,
   user,
-  onMarkIntimationSent
+  onMarkIntimationSent,
+  initialPdfOverrides
 }) => {
   const { isDark } = useTheme();
   const currentYear = new Date().getFullYear();
@@ -58,17 +66,25 @@ export const WhatsAppShareModal: React.FC<WhatsAppShareModalProps> = ({
   const [phone, setPhone] = useState('');
   const [procedureNumber, setProcedureNumber] = useState('');
   const [procedureType, setProcedureType] = useState('');
+  const [procedureRef, setProcedureRef] = useState('');
+  const [oipInitials, setOipInitials] = useState('');
+  const [address, setAddress] = useState('');
   const [intimationNumber, setIntimationNumber] = useState(`01/${currentYear}`);
   const [attemptNumber, setAttemptNumber] = useState<number>(1);
   const [date, setDate] = useState('');
+  const [dateFormatted, setDateFormatted] = useState('');
   const [time, setTime] = useState('');
   const [locationOrLink, setLocationOrLink] = useState('');
+  const [additionalInfo, setAdditionalInfo] = useState('');
+  const [includeAdditionalInChat, setIncludeAdditionalInChat] = useState(false);
   const [officerName, setOfficerName] = useState('');
   const [officerMatricula, setOfficerMatricula] = useState('');
   const [officerCargo, setOfficerCargo] = useState('Delegado de Polícia Civil');
 
   const [copied, setCopied] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const [isEditingPdf, setIsEditingPdf] = useState(false);
+  const [isAdditionalInfoModalOpen, setIsAdditionalInfoModalOpen] = useState(false);
   const [isDelegadoModalOpen, setIsDelegadoModalOpen] = useState(false);
   const [isPromptModalOpen, setIsPromptModalOpen] = useState(false);
   const [pendingAction, setPendingAction] = useState<'both' | 'pdf' | null>(null);
@@ -77,42 +93,61 @@ export const WhatsAppShareModal: React.FC<WhatsAppShareModalProps> = ({
 
   useEffect(() => {
     if (oitiva && isOpen) {
-      setPersonName(oitiva.personName || '');
-      setPhone(oitiva.phone || '');
+      setPersonName(initialPdfOverrides?.personName ?? oitiva.personName ?? '');
+      setPhone(initialPdfOverrides?.phone ?? oitiva.phone ?? '');
       setProcedureNumber(oitiva.procedureNumber || '');
       setProcedureType(oitiva.procedureType || '');
+      const computedRef = oitiva.procedureNumber
+        ? (oitiva.procedureType ? `${oitiva.procedureType} nº ${oitiva.procedureNumber}` : oitiva.procedureNumber)
+        : '';
+      setProcedureRef(initialPdfOverrides?.procedureRef ?? computedRef);
+
+      const clerkOrUser = user?.displayName || oitiva.clerkName || 'Policial';
+      setOipInitials(initialPdfOverrides?.oipInitials ?? getUserInitials(clerkOrUser));
+      setAddress(initialPdfOverrides?.address ?? formatAddressCompleto(oitiva));
+
       setDate(oitiva.date || '');
-      setTime(oitiva.time || '');
+      setDateFormatted(initialPdfOverrides?.dateFormatted ?? formatDateExtenso(oitiva.date));
+      setTime(initialPdfOverrides?.timeFormatted ?? oitiva.time ?? '');
       setLocationOrLink(oitiva.locationOrLink || oitiva.modality || '1ª Delegacia de Polícia de Maracanaú');
+      setAdditionalInfo(initialPdfOverrides?.additionalInfo ?? oitiva.intimationAdditionalInfo ?? '');
 
       // Intimation number & Attempt calculation
-      const initialIntimationNum = formatIntimationNumberDisplay(oitiva.intimationNumber);
+      const initialIntimationNum = formatIntimationNumberDisplay(
+        initialPdfOverrides?.intimationNumber ?? oitiva.intimationNumber
+      );
       setIntimationNumber(initialIntimationNum);
-      const calculatedAttempt = calculateAttemptNumber(oitiva);
+      const calculatedAttempt = initialPdfOverrides?.attemptNumber ?? calculateAttemptNumber(oitiva);
       setAttemptNumber(calculatedAttempt);
 
       // Delegado de Polícia
-      const targetOfficerName = oitiva.officerName || 'Fernando Moretto Nachtigall';
-      const allDelegados = delegadoService.getDelegados();
-      const matched = allDelegados.find(d => d.nome.toLowerCase() === targetOfficerName.toLowerCase());
-
-      if (matched) {
-        setOfficerName(matched.nome);
-        setOfficerMatricula(matched.matricula ? `Mat. ${matched.matricula}` : '');
-        setOfficerCargo(matched.cargo || 'Delegado de Polícia Civil');
+      if (initialPdfOverrides?.officerName) {
+        setOfficerName(initialPdfOverrides.officerName);
+        setOfficerMatricula(initialPdfOverrides.officerMatricula ?? '');
+        setOfficerCargo(initialPdfOverrides.officerCargo ?? 'Delegado de Polícia Civil');
       } else {
-        setOfficerName(targetOfficerName);
-        setOfficerMatricula(user?.registrationNumber ? `Mat. ${user.registrationNumber}` : 'Mat. 301.942-1-0');
-        setOfficerCargo('Delegado de Polícia Civil');
+        const targetOfficerName = oitiva.officerName || 'Fernando Moretto Nachtigall';
+        const allDelegados = delegadoService.getDelegados();
+        const matched = allDelegados.find(d => d.nome.toLowerCase() === targetOfficerName.toLowerCase());
+
+        if (matched) {
+          setOfficerName(matched.nome);
+          setOfficerMatricula(matched.matricula ? `Mat. ${matched.matricula}` : '');
+          setOfficerCargo(matched.cargo || 'Delegado de Polícia Civil');
+        } else {
+          setOfficerName(targetOfficerName);
+          setOfficerMatricula(user?.registrationNumber ? `Mat. ${user.registrationNumber}` : 'Mat. 301.942-1-0');
+          setOfficerCargo('Delegado de Polícia Civil');
+        }
       }
       setFeedback(null);
       setLastAction(null);
     }
-  }, [oitiva, user, isOpen, currentYear]);
+  }, [oitiva, user, isOpen, currentYear, initialPdfOverrides]);
 
   if (!isOpen || !oitiva) return null;
 
-  const currentMessageText = formatWhatsAppMessageText({
+  const baseMessageText = formatWhatsAppMessageText({
     personName,
     date,
     time,
@@ -122,6 +157,11 @@ export const WhatsAppShareModal: React.FC<WhatsAppShareModalProps> = ({
     officerName,
     phone
   });
+
+  const currentMessageText =
+    includeAdditionalInChat && additionalInfo.trim()
+      ? `${baseMessageText}\n\n*Informações Adicionais:*\n${additionalInfo.trim()}`
+      : baseMessageText;
 
   const showMsg = (text: string, type: 'success' | 'info' | 'error' = 'success') => {
     setFeedback({ text, type });
@@ -149,11 +189,15 @@ export const WhatsAppShareModal: React.FC<WhatsAppShareModalProps> = ({
     const base = extractMandadoData(oitiva, user);
     return {
       ...base,
+      procedureRef: procedureRef || (procedureNumber ? (procedureType ? `${procedureType} nº ${procedureNumber}` : procedureNumber) : base.procedureRef),
+      oipInitials: oipInitials || base.oipInitials,
       intimationNumber: overrideNum || intimationNumber,
       attemptNumber: overrideAttempt || attemptNumber,
       personName,
-      procedureRef: procedureNumber ? (procedureType ? `${procedureType} nº ${procedureNumber}` : procedureNumber) : base.procedureRef,
+      address: address || base.address,
       phone,
+      additionalInfo: additionalInfo.trim(),
+      dateFormatted: dateFormatted || base.dateFormatted,
       timeFormatted: time,
       officerName,
       officerMatricula,
@@ -176,9 +220,31 @@ export const WhatsAppShareModal: React.FC<WhatsAppShareModalProps> = ({
     if (oitiva) {
       try {
         const currentUid = user?.uid || oitiva.uid || DEFAULT_SHARED_GUEST_UID;
-        await oitivaService.update(oitiva.id, { intimationNumber: num }, currentUid);
+        await oitivaService.update(
+          oitiva.id,
+          { intimationNumber: num, intimationAdditionalInfo: additionalInfo.trim() },
+          currentUid
+        );
       } catch (err) {
         console.warn('Erro ao salvar número da intimação:', err);
+      }
+    }
+  };
+
+  const handleSaveAdditionalInfo = async (newInfo: string) => {
+    setAdditionalInfo(newInfo);
+    showMsg(
+      newInfo
+        ? 'Informações adicionais aplicadas ao Mandado PDF com sucesso!'
+        : 'Informações adicionais removidas do Mandado PDF.',
+      'success'
+    );
+    if (oitiva) {
+      try {
+        const currentUid = user?.uid || oitiva.uid || DEFAULT_SHARED_GUEST_UID;
+        await oitivaService.update(oitiva.id, { intimationAdditionalInfo: newInfo }, currentUid);
+      } catch (err) {
+        console.warn('Erro ao salvar informações adicionais:', err);
       }
     }
   };
@@ -318,7 +384,7 @@ export const WhatsAppShareModal: React.FC<WhatsAppShareModalProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap justify-end">
               <button
                 type="button"
                 onClick={() => {
@@ -336,6 +402,48 @@ export const WhatsAppShareModal: React.FC<WhatsAppShareModalProps> = ({
 
               <button
                 type="button"
+                onClick={() => setIsEditingPdf(!isEditingPdf)}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border-2 transition-all cursor-pointer ${
+                  isEditingPdf
+                    ? 'bg-purple-600 text-white border-purple-400'
+                    : isDark
+                      ? 'bg-[#1b152d] text-zinc-200 hover:text-white border-purple-900/60 hover:bg-purple-950/50'
+                      : 'bg-white text-slate-800 hover:bg-slate-100 border-slate-300'
+                }`}
+                title="Editar todos os dados do Mandado PDF antes de enviar"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>{isEditingPdf ? 'Fechar Edição' : 'Editar Dados'}</span>
+              </button>
+
+              <button
+                id="btn-add-additional-info-whatsapp-header"
+                type="button"
+                onClick={() => setIsAdditionalInfoModalOpen(true)}
+                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-extrabold border-2 transition-all cursor-pointer shadow-md ${
+                  additionalInfo.trim()
+                    ? isDark
+                      ? 'bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-black border-amber-300 shadow-amber-950/60'
+                      : 'bg-amber-300 hover:bg-amber-400 text-amber-950 border-amber-500 shadow-amber-200/70'
+                    : isDark
+                      ? 'bg-gradient-to-r from-amber-500/25 to-orange-500/20 hover:from-amber-500/40 hover:to-orange-500/35 text-amber-200 border-amber-400/80 shadow-amber-950/40'
+                      : 'bg-amber-100 hover:bg-amber-200 text-amber-950 border-amber-500 shadow-amber-200/50'
+                }`}
+                title="Inserir informações adicionais no PDF (logo após o endereço)"
+              >
+                <FilePlus2 className="w-3.5 h-3.5 shrink-0" />
+                <span>Adicionar Informações</span>
+                {additionalInfo.trim() && (
+                  <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-black ${
+                    isDark ? 'bg-black/20 text-black' : 'bg-amber-950/15 text-amber-950'
+                  }`}>
+                    ✓
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
                 onClick={onClose}
                 className={`p-2 rounded-xl border transition-colors cursor-pointer ${
                   isDark ? 'text-zinc-300 hover:text-white hover:bg-purple-950/60 border-purple-900/40' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200 border-slate-300'
@@ -345,6 +453,184 @@ export const WhatsAppShareModal: React.FC<WhatsAppShareModalProps> = ({
               </button>
             </div>
           </div>
+
+          {/* Drawer completo de edição dos dados do PDF (mesma opção de editar o PDF do Download) */}
+          {isEditingPdf && (
+            <div className={`p-4 border-b-2 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs shrink-0 overflow-y-auto max-h-[38vh] ${
+              isDark ? 'bg-[#181328] border-purple-900/40' : 'bg-slate-50 border-slate-200'
+            }`}>
+              <div>
+                <label className={`block text-[11px] font-bold mb-1 ${isDark ? 'text-zinc-200' : 'text-slate-800'}`}>
+                  Número da Intimação (NN/AAAA)
+                </label>
+                <input
+                  type="text"
+                  value={intimationNumber}
+                  onChange={(e) => setIntimationNumber(e.target.value)}
+                  placeholder={`01/${currentYear}`}
+                  className={`w-full border-2 rounded-xl px-2.5 py-1.5 font-mono ${
+                    isDark ? 'bg-[#110d1e] border-purple-900/50 text-white' : 'bg-white border-slate-300 text-slate-900'
+                  }`}
+                />
+              </div>
+              <div>
+                <label className={`block text-[11px] font-bold mb-1 ${isDark ? 'text-zinc-200' : 'text-slate-800'}`}>
+                  Tentativa de Intimação
+                </label>
+                <select
+                  value={attemptNumber}
+                  onChange={(e) => setAttemptNumber(Number(e.target.value))}
+                  className={`w-full border-2 rounded-xl px-2.5 py-1.5 ${
+                    isDark ? 'bg-[#110d1e] border-purple-900/50 text-white' : 'bg-white border-slate-300 text-slate-900'
+                  }`}
+                >
+                  <option value={1}>1ª Tentativa de Intimação</option>
+                  <option value={2}>2ª Tentativa de Intimação</option>
+                  <option value={3}>3ª Tentativa de Intimação</option>
+                  <option value={4}>4ª Tentativa de Intimação</option>
+                  <option value={5}>5ª Tentativa de Intimação</option>
+                </select>
+              </div>
+              <div>
+                <label className={`block text-[11px] font-bold mb-1 ${isDark ? 'text-zinc-200' : 'text-slate-800'}`}>
+                  Referência (Procedimento)
+                </label>
+                <input
+                  type="text"
+                  value={procedureRef}
+                  onChange={(e) => setProcedureRef(e.target.value)}
+                  placeholder="Ex: IP nº 123/2026"
+                  className={`w-full border-2 rounded-xl px-2.5 py-1.5 ${
+                    isDark ? 'bg-[#110d1e] border-purple-900/50 text-white' : 'bg-white border-slate-300 text-slate-900'
+                  }`}
+                />
+              </div>
+              <div>
+                <label className={`block text-[11px] font-bold mb-1 ${isDark ? 'text-zinc-200' : 'text-slate-800'}`}>
+                  OIP (Iniciais Policial)
+                </label>
+                <input
+                  type="text"
+                  value={oipInitials}
+                  onChange={(e) => setOipInitials(e.target.value)}
+                  placeholder="Ex: M.S"
+                  className={`w-full border-2 rounded-xl px-2.5 py-1.5 font-mono ${
+                    isDark ? 'bg-[#110d1e] border-purple-900/50 text-white' : 'bg-white border-slate-300 text-slate-900'
+                  }`}
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className={`block text-[11px] font-bold mb-1 ${isDark ? 'text-zinc-200' : 'text-slate-800'}`}>
+                  Nome do Intimado
+                </label>
+                <input
+                  type="text"
+                  value={personName}
+                  onChange={(e) => setPersonName(e.target.value)}
+                  className={`w-full border-2 rounded-xl px-2.5 py-1.5 ${
+                    isDark ? 'bg-[#110d1e] border-purple-900/50 text-white' : 'bg-white border-slate-300 text-slate-900'
+                  }`}
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className={`block text-[11px] font-bold mb-1 ${isDark ? 'text-zinc-200' : 'text-slate-800'}`}>
+                  Endereço Residencial (PDF)
+                </label>
+                <input
+                  type="text"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  className={`w-full border-2 rounded-xl px-2.5 py-1.5 ${
+                    isDark ? 'bg-[#110d1e] border-purple-900/50 text-white' : 'bg-white border-slate-300 text-slate-900'
+                  }`}
+                />
+              </div>
+              <div>
+                <label className={`block text-[11px] font-bold mb-1 ${isDark ? 'text-zinc-200' : 'text-slate-800'}`}>
+                  Telefone de Contato
+                </label>
+                <input
+                  type="text"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="(85) 98765-4321"
+                  className={`w-full border-2 rounded-xl px-2.5 py-1.5 ${
+                    isDark ? 'bg-[#110d1e] border-purple-900/50 text-white' : 'bg-white border-slate-300 text-slate-900'
+                  }`}
+                />
+              </div>
+              <div>
+                <label className={`block text-[11px] font-bold mb-1 ${isDark ? 'text-zinc-200' : 'text-slate-800'}`}>
+                  Data da Oitiva (PDF)
+                </label>
+                <input
+                  type="text"
+                  value={dateFormatted}
+                  onChange={(e) => setDateFormatted(e.target.value)}
+                  className={`w-full border-2 rounded-xl px-2.5 py-1.5 ${
+                    isDark ? 'bg-[#110d1e] border-purple-900/50 text-white' : 'bg-white border-slate-300 text-slate-900'
+                  }`}
+                />
+              </div>
+              <div>
+                <label className={`block text-[11px] font-bold mb-1 ${isDark ? 'text-zinc-200' : 'text-slate-800'}`}>
+                  Horário da Oitiva
+                </label>
+                <input
+                  type="text"
+                  value={time}
+                  onChange={(e) => setTime(e.target.value)}
+                  placeholder="10:00"
+                  className={`w-full border-2 rounded-xl px-2.5 py-1.5 ${
+                    isDark ? 'bg-[#110d1e] border-purple-900/50 text-white' : 'bg-white border-slate-300 text-slate-900'
+                  }`}
+                />
+              </div>
+              <div>
+                <label className={`block text-[11px] font-bold mb-1 ${isDark ? 'text-zinc-200' : 'text-slate-800'}`}>
+                  Delegado(a) Signatário(a)
+                </label>
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    value={officerName}
+                    onChange={(e) => setOfficerName(e.target.value)}
+                    placeholder="Fernando Moretto Nachtigall"
+                    className={`w-full border-2 rounded-xl px-2.5 py-1.5 ${
+                      isDark ? 'bg-[#110d1e] border-purple-900/50 text-white' : 'bg-white border-slate-300 text-slate-900'
+                    }`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setIsDelegadoModalOpen(true)}
+                    className={`px-2.5 py-1 border-2 rounded-xl text-[11px] font-bold cursor-pointer ${
+                      isDark
+                        ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 hover:bg-amber-500/30'
+                        : 'bg-amber-100 text-amber-950 border-amber-400 hover:bg-amber-200'
+                    }`}
+                  >
+                    DPC
+                  </button>
+                </div>
+              </div>
+              <div className="sm:col-span-2 md:col-span-4">
+                <label className={`block text-[11px] font-bold mb-1 ${isDark ? 'text-amber-300' : 'text-amber-950'}`}>
+                  Informações Adicionais no PDF (logo após o endereço e antes da data de comparecimento)
+                </label>
+                <textarea
+                  rows={2}
+                  value={additionalInfo}
+                  onChange={(e) => setAdditionalInfo(e.target.value)}
+                  placeholder="Opcional: adicione documentos a trazer, orientações ou observações extras..."
+                  className={`w-full border-2 rounded-xl px-3 py-1.5 resize-y focus:outline-none ${
+                    isDark
+                      ? 'bg-[#110d1e] border-amber-500/40 focus:border-amber-400 text-white'
+                      : 'bg-white border-amber-400 focus:border-amber-600 text-slate-900'
+                  }`}
+                />
+              </div>
+            </div>
+          )}
 
           {/* Feedback alert */}
           {feedback && (
@@ -580,6 +866,90 @@ export const WhatsAppShareModal: React.FC<WhatsAppShareModalProps> = ({
                   </h3>
                 </div>
 
+                {/* DESTAQUE: PERSONALIZAR PDF & ADICIONAR INFORMAÇÕES */}
+                <div
+                  className={`rounded-2xl p-3.5 space-y-2.5 border-2 shadow-md ${
+                    isDark
+                      ? 'bg-gradient-to-br from-[#231915] to-[#1a122e] border-amber-500/70 shadow-amber-950/30'
+                      : 'bg-amber-50 border-amber-400 shadow-amber-200/50'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={`text-[11px] font-extrabold uppercase tracking-wider flex items-center gap-1.5 ${
+                      isDark ? 'text-amber-300' : 'text-amber-950'
+                    }`}>
+                      <FilePlus2 className="w-3.5 h-3.5 shrink-0" />
+                      <span>Personalizar PDF da Intimação</span>
+                    </span>
+                    {additionalInfo.trim() && (
+                      <span className={`px-2 py-0.5 rounded-full text-[9px] font-black border ${
+                        isDark
+                          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                          : 'bg-emerald-100 text-emerald-950 border-emerald-400'
+                      }`}>
+                        Info Incluída ✓
+                      </span>
+                    )}
+                  </div>
+
+                  {additionalInfo.trim() ? (
+                    <p className={`text-[11px] italic line-clamp-2 px-2.5 py-1.5 rounded-xl border ${
+                      isDark
+                        ? 'bg-black/30 border-amber-500/30 text-amber-100'
+                        : 'bg-white border-amber-300 text-slate-800'
+                    }`}>
+                      &quot;{additionalInfo.trim()}&quot;
+                    </p>
+                  ) : (
+                    <p className={`text-[10.5px] leading-snug ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>
+                      Adicione instruções extras no PDF (abaixo do endereço) ou edite os campos antes de enviar.
+                    </p>
+                  )}
+
+                  <div className="grid grid-cols-1 gap-2">
+                    <button
+                      id="btn-add-additional-info-whatsapp-panel"
+                      type="button"
+                      onClick={() => setIsAdditionalInfoModalOpen(true)}
+                      className={`w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-extrabold border-2 transition-all cursor-pointer shadow-md ${
+                        isDark
+                          ? 'bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-black border-amber-300 shadow-amber-950/60'
+                          : 'bg-amber-300 hover:bg-amber-400 text-amber-950 border-amber-500 shadow-amber-200/70'
+                      }`}
+                    >
+                      <FilePlus2 className="w-4 h-4 shrink-0" />
+                      <span>{additionalInfo.trim() ? 'Editar Informações Adicionais' : 'Adicionar Informações'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setIsEditingPdf(!isEditingPdf)}
+                      className={`w-full flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-xl text-[11px] font-bold border transition-all cursor-pointer ${
+                        isDark
+                          ? 'bg-[#1c1530] hover:bg-purple-950 text-purple-200 border-purple-700/50'
+                          : 'bg-white hover:bg-slate-100 text-slate-800 border-slate-300'
+                      }`}
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      <span>{isEditingPdf ? 'Ocultar Edição Completa do PDF' : 'Editar Dados Completos do PDF'}</span>
+                    </button>
+                  </div>
+
+                  {additionalInfo.trim() && (
+                    <label className={`flex items-center gap-2 pt-1 text-[11px] cursor-pointer select-none ${
+                      isDark ? 'text-amber-200/90' : 'text-amber-950'
+                    }`}>
+                      <input
+                        type="checkbox"
+                        checked={includeAdditionalInChat}
+                        onChange={(e) => setIncludeAdditionalInChat(e.target.checked)}
+                        className="rounded border-amber-400 text-amber-500 focus:ring-amber-400"
+                      />
+                      <span>Incluir também na mensagem do WhatsApp</span>
+                    </label>
+                  )}
+                </div>
+
                 {/* OPÇÃO 1: DESTAQUE MENSAGEM + PDF NO WHATSAPP WEB */}
                 <div className="bg-gradient-to-br from-[#1b1233] to-[#0f231e] border-2 border-emerald-500/60 rounded-2xl p-4 space-y-3 shadow-lg shadow-emerald-950/40">
                   <div className="flex items-center gap-2">
@@ -695,6 +1065,14 @@ export const WhatsAppShareModal: React.FC<WhatsAppShareModalProps> = ({
 
         </div>
       </div>
+
+      {/* Modal de Informações Adicionais do Mandado (PDF) */}
+      <AdditionalInfoModal
+        isOpen={isAdditionalInfoModalOpen}
+        onClose={() => setIsAdditionalInfoModalOpen(false)}
+        initialValue={additionalInfo}
+        onSave={handleSaveAdditionalInfo}
+      />
 
       {/* Modal Prompt do Número da Intimação e Tentativa */}
       <IntimationNumberPromptModal
