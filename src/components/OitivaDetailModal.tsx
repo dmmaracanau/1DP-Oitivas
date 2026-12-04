@@ -58,6 +58,7 @@ interface OitivaDetailModalProps {
   onSendGmail?: (oitiva: Oitiva) => void;
   onSaveDrive?: (oitiva: Oitiva) => void;
   readOnly?: boolean;
+  readOnlyBadgeLabel?: string;
 }
 
 export const OitivaDetailModal: React.FC<OitivaDetailModalProps> = ({
@@ -78,7 +79,8 @@ export const OitivaDetailModal: React.FC<OitivaDetailModalProps> = ({
   onSyncCalendar,
   onSendGmail,
   onSaveDrive,
-  readOnly = false
+  readOnly = false,
+  readOnlyBadgeLabel = 'SOMENTE LEITURA'
 }) => {
   const { isDark } = useTheme();
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -207,7 +209,7 @@ export const OitivaDetailModal: React.FC<OitivaDetailModalProps> = ({
                   )}
                   {readOnly && (
                     <span className={`text-[9px] font-black px-2 py-0.5 rounded-full border ${isDark ? 'bg-sky-950 text-sky-200 border-sky-400' : 'bg-sky-100 text-sky-950 border-sky-400'}`}>
-                      SOMENTE LEITURA
+                      {readOnlyBadgeLabel}
                     </span>
                   )}
                 </div>

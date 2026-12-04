@@ -13,7 +13,8 @@ import {
   Phone,
   Printer,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  Lock
 } from 'lucide-react';
 import { Oitiva, HearingStatus, HearingRole } from '../types/oitiva';
 import { formatDateBR, getRoleBadgeClasses, getStatusBadgeClasses, generateWhatsAppReminder, getCreatorFullName } from '../utils/formatters';
@@ -35,6 +36,8 @@ interface OitivaListViewProps {
   isAdmin?: boolean;
   isViewer?: boolean;
   readOnly?: boolean;
+  canEditOitiva?: (oitiva: Oitiva) => boolean;
+  showingAllOitivas?: boolean;
 }
 
 export const OitivaListView: React.FC<OitivaListViewProps> = ({
@@ -52,7 +55,9 @@ export const OitivaListView: React.FC<OitivaListViewProps> = ({
   onExportBackup,
   isAdmin = false,
   isViewer = false,
-  readOnly = false
+  readOnly = false,
+  canEditOitiva,
+  showingAllOitivas = false
 }) => {
   const { isDark } = useTheme();
   const [roleFilter, setRoleFilter] = useState<string>('TODOS');
@@ -107,13 +112,19 @@ export const OitivaListView: React.FC<OitivaListViewProps> = ({
             </h2>
             <p className={`text-xs font-bold mt-0.5 ${isDark ? 'text-purple-200' : 'text-slate-600'}`}>
               {filtered.length} {filtered.length === 1 ? 'registro encontrado' : 'registros encontrados'}
-              {isAdmin ? ' • Visão Administrativa (Todos os Usuários)' : isViewer ? ' • Visão Visualizador — Somente Leitura (Todos os Usuários)' : ''}
+              {isAdmin
+                ? ' • Visão Administrativa (Todos os Usuários)'
+                : isViewer
+                  ? ' • Visão Visualizador — Somente Leitura (Todos os Usuários)'
+                  : showingAllOitivas
+                    ? ' • Todas as Oitivas (Edição apenas próprias)'
+                    : ''}
             </p>
           </div>
 
           <div className="flex items-center gap-3 w-full md:w-auto flex-wrap">
             {/* Filter by Policial (Criador) */}
-            {(isAdmin || isViewer || uniqueCreators.length > 1) && (
+            {(isAdmin || isViewer || showingAllOitivas || uniqueCreators.length > 1) && (
               <select
                 value={creatorFilter}
                 onChange={(e) => setCreatorFilter(e.target.value)}
@@ -201,7 +212,9 @@ export const OitivaListView: React.FC<OitivaListViewProps> = ({
             </thead>
             <tbody className={`divide-y-2 ${isDark ? 'divide-purple-900/30' : 'divide-slate-200'}`}>
               {filtered.length > 0 ? (
-                filtered.map((oitiva) => (
+                filtered.map((oitiva) => {
+                  const isRowReadOnly = readOnly || (canEditOitiva ? !canEditOitiva(oitiva) : false);
+                  return (
                   <tr 
                     key={oitiva.id}
                     className={`transition-colors cursor-pointer group ${
@@ -293,7 +306,7 @@ export const OitivaListView: React.FC<OitivaListViewProps> = ({
                     {/* Action buttons */}
                     <td className="py-3.5 px-4 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                       <div className="flex items-center justify-end gap-1.5">
-                        {!readOnly && confirmDeleteId === oitiva.id ? (
+                        {!isRowReadOnly && confirmDeleteId === oitiva.id ? (
                           <div className={`flex items-center gap-1.5 p-1 rounded-xl border-2 ${
                             isDark ? 'bg-rose-950 border-rose-500' : 'bg-rose-50 border-rose-400'
                           }`}>
@@ -320,7 +333,21 @@ export const OitivaListView: React.FC<OitivaListViewProps> = ({
                           </div>
                         ) : (
                           <>
-                            {!readOnly && (onOpenWhatsApp ? (
+                            {!readOnly && isRowReadOnly && (
+                              <span
+                                className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[10px] font-bold ${
+                                  isDark
+                                    ? 'bg-sky-950/90 border-sky-400/70 text-sky-200'
+                                    : 'bg-sky-100 border-sky-300 text-sky-900'
+                                }`}
+                                title="Criada por outro policial (somente leitura)"
+                              >
+                                <Lock className="w-3 h-3" />
+                                <span className="hidden xl:inline">Somente leitura</span>
+                              </span>
+                            )}
+
+                            {!isRowReadOnly && (onOpenWhatsApp ? (
                               <button
                                 type="button"
                                 onClick={() => onOpenWhatsApp(oitiva)}
@@ -362,7 +389,7 @@ export const OitivaListView: React.FC<OitivaListViewProps> = ({
                               <FileText className="w-4 h-4" />
                             </button>
 
-                            {!readOnly && (
+                            {!isRowReadOnly && (
                               <>
                                 <button
                                   type="button"
@@ -396,7 +423,8 @@ export const OitivaListView: React.FC<OitivaListViewProps> = ({
                       </div>
                     </td>
                   </tr>
-                ))
+                  );
+                })
               ) : (
                 <tr>
                   <td colSpan={8} className={`py-12 text-center font-bold ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>

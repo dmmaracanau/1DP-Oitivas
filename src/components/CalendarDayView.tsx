@@ -13,7 +13,8 @@ import {
   Calendar as CalendarIcon,
   CheckCircle2,
   AlertCircle,
-  Sparkles
+  Sparkles,
+  Lock
 } from 'lucide-react';
 import { Oitiva, HearingStatus, CalendarSpecialDate } from '../types/oitiva';
 import { getRoleBadgeClasses, formatDateBR, getCreatorFullName } from '../utils/formatters';
@@ -42,6 +43,8 @@ interface CalendarDayViewProps {
   isAdmin?: boolean;
   isViewer?: boolean;
   readOnly?: boolean;
+  canEditOitiva?: (oitiva: Oitiva) => boolean;
+  showingAllOitivas?: boolean;
 }
 
 export const CalendarDayView: React.FC<CalendarDayViewProps> = ({
@@ -60,7 +63,9 @@ export const CalendarDayView: React.FC<CalendarDayViewProps> = ({
   onOpenHolidaysModal,
   isAdmin = false,
   isViewer = false,
-  readOnly = false
+  readOnly = false,
+  canEditOitiva,
+  showingAllOitivas = false
 }) => {
   const { isDark } = useTheme();
   const dayStr = format(currentDate, 'yyyy-MM-dd');
@@ -137,6 +142,7 @@ export const CalendarDayView: React.FC<CalendarDayViewProps> = ({
                 {daySpecialDates.length > 0 && ` • ${daySpecialDates.map(x => x.title).join(', ')}`}
                 {isAdmin && ' • Todos os Usuários'}
                 {!isAdmin && isViewer && ' • Todos os Usuários (Somente Leitura)'}
+                {!isAdmin && !isViewer && showingAllOitivas && ' • Todas as Oitivas (Edição apenas próprias)'}
               </p>
             </div>
           </div>
@@ -312,6 +318,8 @@ export const CalendarDayView: React.FC<CalendarDayViewProps> = ({
                   : 'bg-amber-100 text-amber-950 border border-amber-300 font-bold';
               }
 
+              const isCardReadOnly = readOnly || (canEditOitiva ? !canEditOitiva(oitiva) : false);
+
               return (
                 <React.Fragment key={oitiva.id}>
                   {/* Visualização Mobile com Swipe Horizontal */}
@@ -319,12 +327,12 @@ export const CalendarDayView: React.FC<CalendarDayViewProps> = ({
                     <SwipeableOitivaCard
                       oitiva={oitiva}
                       onSelectOitiva={onSelectOitiva}
-                      onQuickStatusChange={readOnly ? undefined : onQuickStatusChange}
-                      onToggleIntimationSent={readOnly ? undefined : onToggleIntimationSent}
-                      onOpenWhatsApp={readOnly ? undefined : onOpenWhatsApp}
-                      onDeleteOitiva={readOnly ? undefined : onDeleteOitiva}
-                      onRescheduleOitiva={readOnly ? undefined : onRescheduleOitiva}
-                      readOnly={readOnly}
+                      onQuickStatusChange={isCardReadOnly ? undefined : onQuickStatusChange}
+                      onToggleIntimationSent={isCardReadOnly ? undefined : onToggleIntimationSent}
+                      onOpenWhatsApp={isCardReadOnly ? undefined : onOpenWhatsApp}
+                      onDeleteOitiva={isCardReadOnly ? undefined : onDeleteOitiva}
+                      onRescheduleOitiva={isCardReadOnly ? undefined : onRescheduleOitiva}
+                      readOnly={isCardReadOnly}
                     />
                   </div>
 
@@ -333,10 +341,10 @@ export const CalendarDayView: React.FC<CalendarDayViewProps> = ({
                     <OitivaTooltip
                       oitiva={oitiva}
                       onSelectOitiva={onSelectOitiva}
-                      onQuickStatusChange={readOnly ? undefined : onQuickStatusChange}
-                      onToggleIntimationSent={readOnly ? undefined : onToggleIntimationSent}
-                      onOpenWhatsApp={readOnly ? undefined : onOpenWhatsApp}
-                      readOnly={readOnly}
+                      onQuickStatusChange={isCardReadOnly ? undefined : onQuickStatusChange}
+                      onToggleIntimationSent={isCardReadOnly ? undefined : onToggleIntimationSent}
+                      onOpenWhatsApp={isCardReadOnly ? undefined : onOpenWhatsApp}
+                      readOnly={isCardReadOnly}
                     >
                       <div
                         className={`p-4 sm:p-5 rounded-2xl transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 group shadow-lg ${cardClasses}`}
@@ -371,6 +379,19 @@ export const CalendarDayView: React.FC<CalendarDayViewProps> = ({
                               {oitiva.role && (
                                 <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border-2 ${getRoleBadgeClasses(oitiva.role)}`}>
                                   {oitiva.role}
+                                </span>
+                              )}
+                              {!readOnly && isCardReadOnly && (
+                                <span
+                                  className={`inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-md border ${
+                                    isDark
+                                      ? 'bg-sky-950/90 border-sky-400/70 text-sky-200'
+                                      : 'bg-sky-100 border-sky-300 text-sky-900'
+                                  }`}
+                                  title="Criada por outro policial (somente visualização e impressão)"
+                                >
+                                  <Lock className="w-3 h-3" />
+                                  <span>Somente Leitura</span>
                                 </span>
                               )}
                             </div>
@@ -424,7 +445,7 @@ export const CalendarDayView: React.FC<CalendarDayViewProps> = ({
                         </div>
 
                         {/* Quick Status Buttons */}
-                        {!readOnly && (
+                        {!isCardReadOnly && (
                           <div className={`flex items-center gap-2 w-full sm:w-auto justify-end border-t sm:border-t-0 pt-3 sm:pt-0 shrink-0 ${
                             isDark ? 'border-white/10' : 'border-slate-200'
                           }`}>

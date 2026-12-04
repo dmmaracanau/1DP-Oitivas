@@ -63,6 +63,9 @@ export default function App() {
   const [editingOitiva, setEditingOitiva] = useState<Oitiva | null>(null);
   const [defaultModalDate, setDefaultModalDate] = useState<string>('');
 
+  // Toggle para usuário comum visualizar todas as oitivas do sistema (padrão: false = apenas próprias)
+  const [showAllOitivas, setShowAllOitivas] = useState<boolean>(false);
+
   // Toast Notification
   const [toastMessage, setToastMessage] = useState<{ text: string; type: 'success' | 'info' | 'error' } | null>(null);
 
@@ -84,15 +87,38 @@ export default function App() {
     return () => unsubAuth();
   }, []);
 
+  // Sempre retorna ao padrão (apenas próprias oitivas) ao trocar de conta ou deslogar
+  useEffect(() => {
+    setShowAllOitivas(false);
+  }, [user?.uid]);
+
   const isAdmin = specialDateService.isUserAdmin(user);
   const isViewer = specialDateService.isUserViewer(user);
   const canViewAll = isAdmin || isViewer;
+  const isRegularUser = Boolean(user) && !isAdmin && !isViewer;
+  const isRegularViewingAll = isRegularUser && showAllOitivas;
+  const canLoadAllOitivas = canViewAll || isRegularViewingAll;
 
-  // Oitivas real-time listener: Administradores e Visualizadores veem TODAS as oitivas de TODOS os usuários; demais usuários veem estritamente as próprias
+  const canEditOitiva = (oitiva?: Oitiva | null): boolean => {
+    if (isViewer) return false;
+    if (isAdmin) return true;
+    if (!oitiva) return false;
+    const currentUid = user?.uid || DEFAULT_SHARED_GUEST_UID;
+    return oitiva.uid === currentUid || oitiva.createdByUid === currentUid;
+  };
+
+  const canEditOitivaById = (oitivaId: string): boolean => {
+    if (isViewer) return false;
+    if (isAdmin) return true;
+    const target = oitivas.find(o => o.id === oitivaId);
+    return canEditOitiva(target);
+  };
+
+  // Oitivas real-time listener: Administradores, Visualizadores ou usuário comum com toggle ativo veem TODAS as oitivas; padrão do usuário comum mostra apenas as próprias
   useEffect(() => {
     const activeUid = user?.uid || DEFAULT_SHARED_GUEST_UID;
 
-    if (canViewAll) {
+    if (canLoadAllOitivas) {
       const unsubAll = oitivaService.subscribeAllUsers(
         (list) => {
           setOitivas(list);
@@ -120,7 +146,7 @@ export default function App() {
       }
     );
     return () => unsubOitivas();
-  }, [user?.uid, canViewAll]);
+  }, [user?.uid, canLoadAllOitivas]);
 
   // Special Dates real-time listener (Feriados e Fins de Semana no Firestore e RTDB)
   useEffect(() => {
@@ -135,12 +161,16 @@ export default function App() {
     return () => unsubSpecial();
   }, []);
 
-  // DLP: Auto-snapshot contínuo de segurança a cada alteração relevante com sincronização na Nuvem (desabilitado para Visualizador)
+  const ownOitivas = isRegularViewingAll
+    ? oitivas.filter(o => canEditOitiva(o))
+    : oitivas;
+
+  // DLP: Auto-snapshot contínuo de segurança a cada alteração relevante com sincronização na Nuvem (desabilitado para Visualizador e restrito às próprias oitivas para usuário comum)
   useEffect(() => {
-    if (!isViewer && oitivas.length > 0) {
+    if (!isViewer && ownOitivas.length > 0) {
       const timer = setTimeout(() => {
         backupService.createLocalSnapshot(
-          oitivas,
+          ownOitivas,
           'Auto-Save Contínuo de Segurança Multi-Dispositivo',
           user?.uid || DEFAULT_SHARED_GUEST_UID,
           specialDates
@@ -148,7 +178,7 @@ export default function App() {
       }, 3000);
       return () => clearTimeout(timer);
     }
-  }, [oitivas, user?.uid, specialDates, isViewer]);
+  }, [ownOitivas, user?.uid, specialDates, isViewer]);
 
   // DLP: Proteção de Perda de Dados contra fechamento acidental da aba enquanto edita
   useEffect(() => {
@@ -185,6 +215,28 @@ export default function App() {
 
   const notifyViewerReadOnly = () => {
     showToast('Modo Visualizador: você tem permissão apenas para visualizar, pesquisar e imprimir.', 'info');
+  };
+
+  const notifyOtherUserOitivaReadOnly = () => {
+    if (isViewer) {
+      notifyViewerReadOnly();
+    } else {
+      showToast('Esta oitiva foi criada por outro policial. Você pode apenas visualizá-la.', 'info');
+    }
+  };
+
+  const handleToggleShowAllOitivas = () => {
+    if (!isRegularUser) return;
+    setShowAllOitivas(prev => {
+      const next = !prev;
+      showToast(
+        next
+          ? 'Exibindo todas as oitivas do sistema (você só pode editar as suas).'
+          : 'Exibindo apenas as suas oitivas.',
+        'info'
+      );
+      return next;
+    });
   };
 
   const handleOpenHolidaysModal = (dateStr?: string) => {
@@ -234,8 +286,8 @@ export default function App() {
   };
 
   const handleOpenWhatsApp = (oitiva: Oitiva) => {
-    if (isViewer) {
-      notifyViewerReadOnly();
+    if (!canEditOitiva(oitiva)) {
+      notifyOtherUserOitivaReadOnly();
       return;
     }
     setSelectedOitivaForWhatsApp(oitivas.find(o => o.id === oitiva.id) || oitiva);
@@ -243,8 +295,8 @@ export default function App() {
   };
 
   const handleEditOitiva = (oitiva: Oitiva) => {
-    if (isViewer) {
-      notifyViewerReadOnly();
+    if (!canEditOitiva(oitiva)) {
+      notifyOtherUserOitivaReadOnly();
       return;
     }
     setEditingOitiva(oitiva);
@@ -260,6 +312,10 @@ export default function App() {
   const handleSaveOitiva = async (data: Omit<Oitiva, 'id' | 'createdAt' | 'updatedAt'>) => {
     if (isViewer) {
       notifyViewerReadOnly();
+      return;
+    }
+    if (editingOitiva && !canEditOitiva(editingOitiva)) {
+      notifyOtherUserOitivaReadOnly();
       return;
     }
     try {
@@ -309,8 +365,8 @@ export default function App() {
   };
 
   const handleDeleteOitiva = async (id: string) => {
-    if (isViewer) {
-      notifyViewerReadOnly();
+    if (!canEditOitivaById(id)) {
+      notifyOtherUserOitivaReadOnly();
       return;
     }
     try {
@@ -323,8 +379,8 @@ export default function App() {
   };
 
   const handleStatusChange = async (id: string, newStatus: HearingStatus) => {
-    if (isViewer) {
-      notifyViewerReadOnly();
+    if (!canEditOitivaById(id)) {
+      notifyOtherUserOitivaReadOnly();
       return;
     }
     const ownerUid = getOwnerUid(id);
@@ -343,8 +399,8 @@ export default function App() {
   };
 
   const handleMoveOitivaDate = async (oitivaId: string, newDate: string) => {
-    if (isViewer) {
-      notifyViewerReadOnly();
+    if (!canEditOitivaById(oitivaId)) {
+      notifyOtherUserOitivaReadOnly();
       return;
     }
     const oitiva = oitivas.find(o => o.id === oitivaId);
@@ -368,8 +424,8 @@ export default function App() {
   };
 
   const handleRescheduleOitiva = async (oitivaId: string, newDate: string, newTime: string, reason?: string) => {
-    if (isViewer) {
-      notifyViewerReadOnly();
+    if (!canEditOitivaById(oitivaId)) {
+      notifyOtherUserOitivaReadOnly();
       return;
     }
     const oitiva = oitivas.find(o => o.id === oitivaId);
@@ -392,8 +448,8 @@ export default function App() {
   };
 
   const handleUpdateOitivaDirect = async (id: string, updates: Partial<Oitiva>) => {
-    if (isViewer) {
-      notifyViewerReadOnly();
+    if (!canEditOitivaById(id)) {
+      notifyOtherUserOitivaReadOnly();
       return;
     }
     const ownerUid = updates.uid || getOwnerUid(id);
@@ -411,8 +467,8 @@ export default function App() {
   };
 
   const handleToggleIntimationSent = async (id: string, nextVal: boolean) => {
-    if (isViewer) {
-      notifyViewerReadOnly();
+    if (!canEditOitivaById(id)) {
+      notifyOtherUserOitivaReadOnly();
       return;
     }
     const ownerUid = getOwnerUid(id);
@@ -431,8 +487,8 @@ export default function App() {
   };
 
   const handleClearOitivaHistory = async (oitivaId: string) => {
-    if (isViewer) {
-      notifyViewerReadOnly();
+    if (!canEditOitivaById(oitivaId)) {
+      notifyOtherUserOitivaReadOnly();
       return;
     }
     const ownerUid = getOwnerUid(oitivaId);
@@ -463,6 +519,10 @@ export default function App() {
       await handleClearOitivaHistory(selectedOitiva.id);
       return;
     }
+    if (isRegularViewingAll) {
+      notifyOtherUserOitivaReadOnly();
+      return;
+    }
     try {
       await oitivaService.clearPersonHistory(personName, cpf, user?.uid);
       showToast(`Histórico limpo com sucesso!`);
@@ -480,6 +540,10 @@ export default function App() {
       notifyViewerReadOnly();
       return;
     }
+    if (oitiva && !canEditOitiva(oitiva)) {
+      notifyOtherUserOitivaReadOnly();
+      return;
+    }
     setWorkspaceInitialTab(tab);
     if (oitiva) {
       setSelectedOitivaForWorkspace(oitiva);
@@ -488,8 +552,8 @@ export default function App() {
   };
 
   const handleDirectSyncCalendar = async (oitiva: Oitiva) => {
-    if (isViewer) {
-      notifyViewerReadOnly();
+    if (!canEditOitiva(oitiva)) {
+      notifyOtherUserOitivaReadOnly();
       return;
     }
     const token = authService.getAccessToken();
@@ -512,8 +576,8 @@ export default function App() {
   };
 
   const handleDirectSaveDrive = async (oitiva: Oitiva) => {
-    if (isViewer) {
-      notifyViewerReadOnly();
+    if (!canEditOitiva(oitiva)) {
+      notifyOtherUserOitivaReadOnly();
       return;
     }
     const token = authService.getAccessToken();
@@ -546,7 +610,7 @@ export default function App() {
       return;
     }
     try {
-      backupService.exportBackup(oitivas, user, specialDates);
+      backupService.exportBackup(ownOitivas, user, specialDates);
       showToast('Backup JSON gerado com integridade e audit trail!');
     } catch (err: any) {
       showToast(err.message || 'Erro ao exportar backup.', 'error');
@@ -559,7 +623,7 @@ export default function App() {
       setSyncStatus('syncing');
       const activeUid = user?.uid || DEFAULT_SHARED_GUEST_UID;
       const [freshOitivas, freshSpecial] = await Promise.all([
-        canViewAll ? oitivaService.getAllForAdmin() : oitivaService.getAll(activeUid),
+        canLoadAllOitivas ? oitivaService.getAllForAdmin() : oitivaService.getAll(activeUid),
         specialDateService.getAll()
       ]);
       setOitivas(freshOitivas);
@@ -589,6 +653,15 @@ export default function App() {
     );
   });
 
+  const activeDetailOitiva = selectedOitiva
+    ? (oitivas.find(o => o.id === selectedOitiva.id) || selectedOitiva)
+    : null;
+  const activeDetailReadOnly = isViewer || (activeDetailOitiva ? !canEditOitiva(activeDetailOitiva) : false);
+  const activePrintOitiva = selectedOitivaForIntimacao
+    ? (oitivas.find(o => o.id === selectedOitivaForIntimacao.id) || selectedOitivaForIntimacao)
+    : null;
+  const activePrintReadOnly = isViewer || (activePrintOitiva ? !canEditOitiva(activePrintOitiva) : false);
+
   return (
     <div className="min-h-screen bg-[#09080E] text-zinc-100 flex flex-col selection:bg-purple-500 selection:text-white">
       
@@ -610,6 +683,9 @@ export default function App() {
         onExportBackup={handleExportBackup}
         isAdmin={isAdmin}
         isViewer={isViewer}
+        canToggleAllOitivas={isRegularUser}
+        showAllOitivas={showAllOitivas}
+        onToggleShowAllOitivas={handleToggleShowAllOitivas}
         hasWorkspaceToken={hasWorkspaceToken}
         syncStatus={syncStatus}
         user={user}
@@ -647,6 +723,8 @@ export default function App() {
               isAdmin={isAdmin}
               isViewer={isViewer}
               readOnly={isViewer}
+              canEditOitiva={canEditOitiva}
+              showingAllOitivas={canLoadAllOitivas}
             />
           )}
 
@@ -669,6 +747,8 @@ export default function App() {
               isAdmin={isAdmin}
               isViewer={isViewer}
               readOnly={isViewer}
+              canEditOitiva={canEditOitiva}
+              showingAllOitivas={canLoadAllOitivas}
             />
           )}
 
@@ -690,6 +770,8 @@ export default function App() {
               isAdmin={isAdmin}
               isViewer={isViewer}
               readOnly={isViewer}
+              canEditOitiva={canEditOitiva}
+              showingAllOitivas={canLoadAllOitivas}
             />
           )}
 
@@ -710,6 +792,8 @@ export default function App() {
               isAdmin={isAdmin}
               isViewer={isViewer}
               readOnly={isViewer}
+              canEditOitiva={canEditOitiva}
+              showingAllOitivas={canLoadAllOitivas}
             />
           )}
         </PullToRefresh>
@@ -731,11 +815,16 @@ export default function App() {
       )}
 
       <OitivaDetailModal
-        oitiva={selectedOitiva ? (oitivas.find(o => o.id === selectedOitiva.id) || selectedOitiva) : null}
+        oitiva={activeDetailOitiva}
         allOitivas={oitivas}
         user={user}
         isOpen={isDetailModalOpen}
-        readOnly={isViewer}
+        readOnly={activeDetailReadOnly}
+        readOnlyBadgeLabel={
+          !isViewer && activeDetailOitiva && !canEditOitiva(activeDetailOitiva)
+            ? 'SOMENTE LEITURA • OUTRO POLICIAL'
+            : 'SOMENTE LEITURA'
+        }
         onClose={() => {
           setIsDetailModalOpen(false);
           setSelectedOitiva(null);
@@ -765,10 +854,10 @@ export default function App() {
           setIsPrintIntimacaoModalOpen(false);
           setSelectedOitivaForIntimacao(null);
         }}
-        oitiva={selectedOitivaForIntimacao}
+        oitiva={activePrintOitiva}
         user={user}
-        readOnly={isViewer}
-        onMarkIntimationSent={isViewer ? undefined : async (oitivaId) => {
+        readOnly={activePrintReadOnly}
+        onMarkIntimationSent={activePrintReadOnly ? undefined : async (oitivaId) => {
           try {
             await handleUpdateOitivaDirect(oitivaId, { intimationSent: true });
             showToast('Intimação marcada como emitida!');
@@ -815,7 +904,7 @@ export default function App() {
             setSelectedOitivaForWorkspace(null);
             setHasWorkspaceToken(authService.hasGoogleWorkspaceAccess());
           }}
-          oitivas={oitivas}
+          oitivas={ownOitivas}
           currentDate={currentDate}
           onUpdateOitiva={handleUpdateOitivaDirect}
           onShowToast={showToast}
@@ -838,10 +927,10 @@ export default function App() {
         isOpen={isProfileModalOpen}
         onClose={() => setIsProfileModalOpen(false)}
         user={user}
-        oitivas={oitivas}
+        oitivas={ownOitivas}
         specialDates={specialDates}
         onDataRestored={async () => {
-          const list = canViewAll
+          const list = canLoadAllOitivas
             ? await oitivaService.getAllForAdmin()
             : await oitivaService.getAll(user?.uid);
           setOitivas(list);
@@ -910,7 +999,9 @@ export default function App() {
           <p className="text-[11px] text-purple-400/70 font-mono">
             {isViewer
               ? `Modo Visualizador (Somente Leitura) • ${oitivas.length} registros visíveis`
-              : `Google Workspace (Drive • Gmail • Calendar) • ${oitivas.length} registros ativos`}
+              : isRegularViewingAll
+                ? `Todas as Oitivas (Edição apenas próprias) • ${oitivas.length} registros visíveis (${ownOitivas.length} seus)`
+                : `Google Workspace (Drive • Gmail • Calendar) • ${oitivas.length} registros ativos`}
           </p>
         </div>
       </footer>

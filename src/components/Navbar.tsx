@@ -48,6 +48,9 @@ interface NavbarProps {
   onExportBackup?: () => void;
   isAdmin?: boolean;
   isViewer?: boolean;
+  canToggleAllOitivas?: boolean;
+  showAllOitivas?: boolean;
+  onToggleShowAllOitivas?: () => void;
   hasWorkspaceToken: boolean;
   syncStatus?: 'connected' | 'syncing' | 'offline';
   user: UserProfile | null;
@@ -71,6 +74,9 @@ export const Navbar: React.FC<NavbarProps> = ({
   onExportBackup,
   isAdmin = false,
   isViewer = false,
+  canToggleAllOitivas = false,
+  showAllOitivas = false,
+  onToggleShowAllOitivas,
   hasWorkspaceToken,
   syncStatus = 'connected',
   user,
@@ -147,8 +153,68 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
             </div>
 
-            {/* Mobile Actions: Theme toggle, Search toggle, + Nova, and Hamburger Menu Button */}
+            {/* Mobile Actions: All-Oitivas toggle, Theme toggle, Search toggle, + Nova, and Hamburger Menu Button */}
             <div className="flex items-center gap-1.5 shrink-0">
+              {/* Mobile All-Oitivas Toggle Button (Regular users only) */}
+              {canToggleAllOitivas && onToggleShowAllOitivas && (
+                <button
+                  type="button"
+                  id="mobile-all-oitivas-toggle-btn"
+                  role="switch"
+                  aria-checked={showAllOitivas}
+                  onClick={() => {
+                    hapticToggle();
+                    onToggleShowAllOitivas();
+                  }}
+                  className={`inline-flex items-center justify-center gap-1.5 h-8 px-2 rounded-xl border-2 transition-all active:scale-95 shadow-sm text-[10px] font-black leading-none select-none cursor-pointer ${
+                    showAllOitivas
+                      ? isDark
+                        ? 'bg-emerald-950/95 border-emerald-400 text-emerald-100 hover:bg-emerald-900 shadow-emerald-950/70'
+                        : 'bg-emerald-600 border-emerald-700 text-white hover:bg-emerald-700 shadow-emerald-200'
+                      : isDark
+                        ? 'bg-[#18112b] border-purple-700/60 text-purple-200 hover:text-white hover:border-purple-400'
+                        : 'bg-slate-100 border-slate-300 text-slate-800 hover:bg-slate-200 hover:border-slate-400'
+                  }`}
+                  title={
+                    showAllOitivas
+                      ? 'Exibindo todas as oitivas (edição apenas próprias). Toque para ver só as suas.'
+                      : 'Exibindo apenas suas oitivas. Toque para ver todas as oitivas do sistema.'
+                  }
+                  aria-label={showAllOitivas ? 'Desativar visualização de todas as oitivas' : 'Ativar visualização de todas as oitivas'}
+                >
+                  {showAllOitivas ? (
+                    <Users className={`w-3.5 h-3.5 shrink-0 ${isDark ? 'text-emerald-300' : 'text-white'}`} />
+                  ) : (
+                    <User className={`w-3.5 h-3.5 shrink-0 ${isDark ? 'text-purple-300' : 'text-purple-700'}`} />
+                  )}
+                  <span className="hidden min-[420px]:inline leading-none whitespace-nowrap">
+                    {showAllOitivas ? 'Todas' : 'Minhas'}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className={`inline-flex items-center w-6 h-3.5 rounded-full shrink-0 transition-colors duration-200 ${
+                      showAllOitivas
+                        ? isDark
+                          ? 'bg-emerald-500 ring-1 ring-inset ring-emerald-300/70'
+                          : 'bg-emerald-800/70 ring-1 ring-inset ring-emerald-200/50'
+                        : isDark
+                          ? 'bg-purple-950 ring-1 ring-inset ring-purple-600/70'
+                          : 'bg-slate-300 ring-1 ring-inset ring-slate-400/50'
+                    }`}
+                  >
+                    <span
+                      className={`block w-2.5 h-2.5 ml-[2px] rounded-full shadow-sm transition-transform duration-200 ${
+                        showAllOitivas
+                          ? 'translate-x-[10px] bg-white'
+                          : isDark
+                            ? 'translate-x-0 bg-purple-300'
+                            : 'translate-x-0 bg-white'
+                      }`}
+                    />
+                  </span>
+                </button>
+              )}
+
               {/* Mobile Theme Toggle Button */}
               <button
                 type="button"
@@ -157,7 +223,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   hapticToggle();
                   toggleTheme();
                 }}
-                className={`p-1.5 rounded-xl border-2 transition-all active:scale-95 shadow-sm ${
+                className={`inline-flex items-center justify-center w-8 h-8 rounded-xl border-2 transition-all active:scale-95 shadow-sm cursor-pointer ${
                   isDark 
                     ? 'bg-[#18112b] border-purple-700/60 text-purple-200 hover:text-white' 
                     : 'bg-slate-100 border-slate-300 text-slate-800 hover:bg-slate-200'
@@ -373,8 +439,72 @@ export const Navbar: React.FC<NavbarProps> = ({
                 )}
               </div>
 
-              {/* Col 3: User Status, Theme Toggle & Entrar Button */}
+              {/* Col 3: All-Oitivas Toggle, Theme Toggle, User Status & Entrar Button */}
               <div className="flex items-center gap-2 shrink-0 ml-auto">
+                {/* All-Oitivas Toggle Button (Regular users only, right next to Theme Toggle) */}
+                {canToggleAllOitivas && onToggleShowAllOitivas && (
+                  <button
+                    id="all-oitivas-toggle-btn"
+                    type="button"
+                    role="switch"
+                    aria-checked={showAllOitivas}
+                    onClick={() => {
+                      hapticToggle();
+                      onToggleShowAllOitivas();
+                    }}
+                    className={`inline-flex items-center justify-center gap-2 h-9 px-3 rounded-xl border-2 transition-all cursor-pointer shadow-sm text-xs font-bold leading-none select-none active:scale-95 ${
+                      showAllOitivas
+                        ? isDark
+                          ? 'border-emerald-400 bg-emerald-950/95 text-emerald-100 hover:bg-emerald-900 shadow-emerald-950/70'
+                          : 'border-emerald-700 bg-emerald-600 text-white hover:bg-emerald-700 shadow-emerald-200'
+                        : isDark
+                          ? 'border-purple-700/60 bg-[#16102a] text-purple-200 hover:text-white hover:border-purple-400'
+                          : 'border-slate-300 bg-slate-100 text-slate-800 hover:bg-slate-200 hover:border-slate-400'
+                    }`}
+                    title={
+                      showAllOitivas
+                        ? 'Exibindo todas as oitivas do sistema (você edita apenas as suas). Clique para ver somente as suas.'
+                        : 'Exibindo apenas as suas oitivas. Clique para visualizar todas as oitivas cadastradas no sistema.'
+                    }
+                    aria-label={
+                      showAllOitivas
+                        ? 'Desativar visualização de todas as oitivas'
+                        : 'Ativar visualização de todas as oitivas'
+                    }
+                  >
+                    {showAllOitivas ? (
+                      <Users className={`w-4 h-4 shrink-0 ${isDark ? 'text-emerald-300' : 'text-white'}`} />
+                    ) : (
+                      <User className={`w-4 h-4 shrink-0 ${isDark ? 'text-purple-300' : 'text-purple-700'}`} />
+                    )}
+                    <span className="text-[11px] font-bold hidden lg:inline whitespace-nowrap leading-none">
+                      {showAllOitivas ? 'Todas as Oitivas' : 'Minhas Oitivas'}
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className={`inline-flex items-center w-8 h-[18px] rounded-full shrink-0 transition-colors duration-200 ${
+                        showAllOitivas
+                          ? isDark
+                            ? 'bg-emerald-500 ring-1 ring-inset ring-emerald-300/70'
+                            : 'bg-emerald-800/70 ring-1 ring-inset ring-emerald-200/50'
+                          : isDark
+                            ? 'bg-purple-950 ring-1 ring-inset ring-purple-600/70'
+                            : 'bg-slate-300 ring-1 ring-inset ring-slate-400/50'
+                      }`}
+                    >
+                      <span
+                        className={`block w-3.5 h-3.5 ml-[2px] rounded-full shadow-sm transition-transform duration-200 ${
+                          showAllOitivas
+                            ? 'translate-x-[14px] bg-white'
+                            : isDark
+                              ? 'translate-x-0 bg-purple-300'
+                              : 'translate-x-0 bg-white'
+                        }`}
+                      />
+                    </span>
+                  </button>
+                )}
+
                 {/* Theme Toggle Button (Light / Dark) */}
                 <button
                   id="theme-toggle-btn"
@@ -383,7 +513,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     hapticToggle();
                     toggleTheme();
                   }}
-                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border-2 transition-all cursor-pointer shadow-sm text-xs font-bold active:scale-95 ${
+                  className={`inline-flex items-center justify-center gap-1.5 h-9 px-2.5 rounded-xl border-2 transition-all cursor-pointer shadow-sm text-xs font-bold leading-none active:scale-95 ${
                     isDark 
                       ? 'border-purple-700/60 bg-[#16102a] text-purple-200 hover:text-white hover:border-purple-400' 
                       : 'border-slate-300 bg-slate-100 text-slate-800 hover:bg-slate-200 hover:border-slate-400'
@@ -394,12 +524,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                   {isDark ? (
                     <>
                       <Sun className="w-4 h-4 text-amber-400" />
-                      <span className="text-[11px] font-bold text-amber-300 hidden lg:inline">Modo Claro</span>
+                      <span className="text-[11px] font-bold text-amber-300 hidden lg:inline leading-none">Modo Claro</span>
                     </>
                   ) : (
                     <>
                       <Moon className="w-4 h-4 text-indigo-500" />
-                      <span className="text-[11px] font-bold text-indigo-700 hidden lg:inline">Modo Escuro</span>
+                      <span className="text-[11px] font-bold text-indigo-700 hidden lg:inline leading-none">Modo Escuro</span>
                     </>
                   )}
                 </button>
@@ -966,6 +1096,76 @@ export const Navbar: React.FC<NavbarProps> = ({
                     Mês ⇄ Semana
                   </span>
                 </div>
+
+                {/* Helper Toggle: Visualizar Todas as Oitivas (Somente Usuário Comum) */}
+                {canToggleAllOitivas && onToggleShowAllOitivas && (
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={showAllOitivas}
+                    onClick={() => {
+                      hapticToggle();
+                      onToggleShowAllOitivas();
+                    }}
+                    className={`w-full flex items-center justify-between gap-3 p-3 rounded-2xl border-2 text-left transition-all active:scale-98 cursor-pointer shadow-sm ${
+                      showAllOitivas
+                        ? isDark
+                          ? 'bg-emerald-950/95 border-emerald-400 text-emerald-100'
+                          : 'bg-emerald-600 border-emerald-700 text-white'
+                        : isDark
+                          ? 'bg-[#15112e] border-purple-700/60 text-purple-200 hover:text-white'
+                          : 'bg-slate-50 border-slate-300 text-slate-800 hover:bg-slate-100'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      {showAllOitivas ? (
+                        <Users className={`w-4 h-4 shrink-0 ${isDark ? 'text-emerald-300' : 'text-white'}`} />
+                      ) : (
+                        <User className={`w-4 h-4 shrink-0 ${isDark ? 'text-purple-300' : 'text-purple-700'}`} />
+                      )}
+                      <div className="min-w-0">
+                        <div className="text-xs font-black leading-tight">
+                          {showAllOitivas ? 'Todas as Oitivas (Ativo)' : 'Minhas Oitivas (Padrão)'}
+                        </div>
+                        <div className={`text-[10px] leading-tight mt-0.5 ${
+                          showAllOitivas
+                            ? isDark
+                              ? 'text-emerald-200/90'
+                              : 'text-emerald-50'
+                            : isDark
+                              ? 'text-purple-300/80'
+                              : 'text-slate-600'
+                        }`}>
+                          {showAllOitivas
+                            ? 'Vendo todas do sistema (edição apenas nas suas)'
+                            : 'Toque para visualizar também as oitivas de outros policiais'}
+                        </div>
+                      </div>
+                    </div>
+                    <span
+                      aria-hidden="true"
+                      className={`inline-flex items-center w-9 h-5 rounded-full shrink-0 transition-colors duration-200 ${
+                        showAllOitivas
+                          ? isDark
+                            ? 'bg-emerald-500 ring-1 ring-inset ring-emerald-300/70'
+                            : 'bg-emerald-800/70 ring-1 ring-inset ring-emerald-200/50'
+                          : isDark
+                            ? 'bg-purple-950 ring-1 ring-inset ring-purple-600/70'
+                            : 'bg-slate-300 ring-1 ring-inset ring-slate-400/50'
+                      }`}
+                    >
+                      <span
+                        className={`block w-4 h-4 ml-[2px] rounded-full shadow-sm transition-transform duration-200 ${
+                          showAllOitivas
+                            ? 'translate-x-[16px] bg-white'
+                            : isDark
+                              ? 'translate-x-0 bg-purple-300'
+                              : 'translate-x-0 bg-white'
+                        }`}
+                      />
+                    </span>
+                  </button>
+                )}
 
                 <div className="grid grid-cols-2 gap-2">
                   {/* Mês */}

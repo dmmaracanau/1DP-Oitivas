@@ -9,7 +9,7 @@ import {
   isToday 
 } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { ChevronLeft, ChevronRight, Clock, Plus, Video, Calendar as CalendarIcon, Sparkles, FileText, MessageCircle, User } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Clock, Plus, Video, Calendar as CalendarIcon, Sparkles, FileText, MessageCircle, User, Lock } from 'lucide-react';
 import { Oitiva, HearingStatus, CalendarSpecialDate } from '../types/oitiva';
 import { getFirstName, getCreatorFullName } from '../utils/formatters';
 import { specialDateService } from '../services/specialDateService';
@@ -45,6 +45,8 @@ interface CalendarWeekViewProps {
   isAdmin?: boolean;
   isViewer?: boolean;
   readOnly?: boolean;
+  canEditOitiva?: (oitiva: Oitiva) => boolean;
+  showingAllOitivas?: boolean;
 }
 
 export const CalendarWeekView: React.FC<CalendarWeekViewProps> = ({
@@ -64,7 +66,9 @@ export const CalendarWeekView: React.FC<CalendarWeekViewProps> = ({
   onOpenHolidaysModal,
   isAdmin = false,
   isViewer = false,
-  readOnly = false
+  readOnly = false,
+  canEditOitiva,
+  showingAllOitivas = false
 }) => {
   const { isDark } = useTheme();
   const [draggedOitivaId, setDraggedOitivaId] = React.useState<string | null>(null);
@@ -125,7 +129,14 @@ export const CalendarWeekView: React.FC<CalendarWeekViewProps> = ({
                 Semana de {format(start, "dd 'de' MMMM", { locale: ptBR })} a {format(end, "dd 'de' MMMM", { locale: ptBR })}
               </h2>
               <p className={`text-[11px] sm:text-xs font-medium ${isDark ? 'text-purple-300' : 'text-slate-600'}`}>
-                Visão Semanal • Pautas, Feriados e Fins de Semana{isAdmin ? ' • Todos os Usuários' : isViewer ? ' • Todos os Usuários (Somente Leitura)' : ''}
+                Visão Semanal • Pautas, Feriados e Fins de Semana
+                {isAdmin
+                  ? ' • Todos os Usuários'
+                  : isViewer
+                    ? ' • Todos os Usuários (Somente Leitura)'
+                    : showingAllOitivas
+                      ? ' • Todas as Oitivas (Edição apenas próprias)'
+                      : ''}
               </p>
             </div>
           </div>
@@ -222,7 +233,8 @@ export const CalendarWeekView: React.FC<CalendarWeekViewProps> = ({
                   setDragOverDay(null);
                   setDraggedOitivaId(null);
                   const oitivaId = e.dataTransfer.getData('text/plain');
-                  if (oitivaId && onMoveOitivaDate) {
+                  const dragged = oitivas.find(o => o.id === oitivaId);
+                  if (oitivaId && onMoveOitivaDate && (!canEditOitiva || !dragged || canEditOitiva(dragged))) {
                     await onMoveOitivaDate(oitivaId, dayStr);
                   }
                 }}
@@ -396,6 +408,7 @@ export const CalendarWeekView: React.FC<CalendarWeekViewProps> = ({
                       }
 
                       const isBeingDragged = draggedOitivaId === oitiva.id;
+                      const isCardReadOnly = readOnly || (canEditOitiva ? !canEditOitiva(oitiva) : false);
 
                       return (
                         <React.Fragment key={oitiva.id}>
@@ -406,12 +419,12 @@ export const CalendarWeekView: React.FC<CalendarWeekViewProps> = ({
                             <SwipeableOitivaCard
                               oitiva={oitiva}
                               onSelectOitiva={onSelectOitiva}
-                              onQuickStatusChange={readOnly ? undefined : onQuickStatusChange}
-                              onToggleIntimationSent={readOnly ? undefined : onToggleIntimationSent}
-                              onOpenWhatsApp={readOnly ? undefined : onOpenWhatsApp}
-                              onDeleteOitiva={readOnly ? undefined : onDeleteOitiva}
-                              onRescheduleOitiva={readOnly ? undefined : onRescheduleOitiva}
-                              readOnly={readOnly}
+                              onQuickStatusChange={isCardReadOnly ? undefined : onQuickStatusChange}
+                              onToggleIntimationSent={isCardReadOnly ? undefined : onToggleIntimationSent}
+                              onOpenWhatsApp={isCardReadOnly ? undefined : onOpenWhatsApp}
+                              onDeleteOitiva={isCardReadOnly ? undefined : onDeleteOitiva}
+                              onRescheduleOitiva={isCardReadOnly ? undefined : onRescheduleOitiva}
+                              readOnly={isCardReadOnly}
                             />
                           </div>
 
@@ -422,15 +435,15 @@ export const CalendarWeekView: React.FC<CalendarWeekViewProps> = ({
                             <OitivaTooltip
                               oitiva={oitiva}
                               onSelectOitiva={onSelectOitiva}
-                              onQuickStatusChange={readOnly ? undefined : onQuickStatusChange}
-                              onToggleIntimationSent={readOnly ? undefined : onToggleIntimationSent}
-                              onOpenWhatsApp={readOnly ? undefined : onOpenWhatsApp}
-                              readOnly={readOnly}
+                              onQuickStatusChange={isCardReadOnly ? undefined : onQuickStatusChange}
+                              onToggleIntimationSent={isCardReadOnly ? undefined : onToggleIntimationSent}
+                              onOpenWhatsApp={isCardReadOnly ? undefined : onOpenWhatsApp}
+                              readOnly={isCardReadOnly}
                             >
                               <div
-                                draggable={!readOnly}
+                                draggable={!isCardReadOnly}
                                 onDragStart={(e) => {
-                                  if (readOnly) return;
+                                  if (isCardReadOnly) return;
                                   e.dataTransfer.setData('text/plain', oitiva.id);
                                   e.dataTransfer.effectAllowed = 'move';
                                   setDraggedOitivaId(oitiva.id);
@@ -444,10 +457,16 @@ export const CalendarWeekView: React.FC<CalendarWeekViewProps> = ({
                                   hapticSelection();
                                   onSelectOitiva(oitiva);
                                 }}
-                                className={`p-1.5 sm:p-2 rounded-xl text-left border-2 ${readOnly ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'} transition-all hover:scale-[1.02] shadow-md select-none ${
+                                className={`p-1.5 sm:p-2 rounded-xl text-left border-2 ${isCardReadOnly ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'} transition-all hover:scale-[1.02] shadow-md select-none ${
                                   isBeingDragged ? 'opacity-40 ring-2 ring-purple-300 scale-95' : ''
                                 } ${cardClasses}`}
-                                title={readOnly ? 'Clique para ver detalhes' : 'Clique para detalhes ou arraste para outro dia'}
+                                title={
+                                  isCardReadOnly
+                                    ? !readOnly
+                                      ? 'Somente leitura • Criada por outro policial (clique para ver detalhes)'
+                                      : 'Clique para ver detalhes'
+                                    : 'Clique para detalhes ou arraste para outro dia'
+                                }
                               >
                                 {/* Linha Superior: Horário com Grande Destaque Visual + Modalidade + Status Badge */}
                                 <div className="flex items-center justify-between gap-1 mb-1">
@@ -463,6 +482,16 @@ export const CalendarWeekView: React.FC<CalendarWeekViewProps> = ({
                                     {oitiva.time || '--:--'}
                                   </span>
                                   <div className="flex items-center gap-1 min-w-0">
+                                    {!readOnly && isCardReadOnly && (
+                                      <span
+                                        className={`p-0.5 rounded border shrink-0 ${
+                                          isDark ? 'bg-sky-950/90 border-sky-400/70 text-sky-300' : 'bg-sky-100 border-sky-300 text-sky-900'
+                                        }`}
+                                        title="Somente leitura (criada por outro policial)"
+                                      >
+                                        <Lock className="w-2.5 h-2.5" />
+                                      </span>
+                                    )}
                                     {oitiva.modality === 'Videoconferência' && (
                                       <Video className={`w-3 h-3 shrink-0 ${isDark ? 'text-cyan-300' : 'text-cyan-700'}`} title="Videoconferência" />
                                     )}
