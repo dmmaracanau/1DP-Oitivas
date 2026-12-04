@@ -12,7 +12,8 @@ import {
   Smartphone,
   Sparkles,
   ShieldCheck,
-  Fingerprint
+  Fingerprint,
+  Eye
 } from 'lucide-react';
 import { authService } from '../services/authService';
 import { UserProfile } from '../types/oitiva';
@@ -35,7 +36,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [isAdmin, setIsAdmin] = useState(false);
+  const [role, setRole] = useState<'user' | 'viewer' | 'admin'>('user');
 
   // Login Field (can be email or username)
   const [loginIdentifier, setLoginIdentifier] = useState('');
@@ -68,7 +69,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           throw new Error('Por favor, informe a Senha.');
         }
 
-        user = await authService.registerWithEmail(email.trim(), password, fullName.trim(), username.trim(), isAdmin);
+        user = await authService.registerWithEmail(email.trim(), password, fullName.trim(), username.trim(), role);
       } else {
         if (!loginIdentifier.trim() || !password) {
           throw new Error('Informe seu usuário ou e-mail e sua senha.');
@@ -299,24 +300,65 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       </div>
                     </div>
 
-                    <div className="pt-1">
-                      <label className="flex items-center gap-2.5 p-2.5 rounded-xl bg-[#120e20] border border-purple-900/40 hover:border-purple-600/50 transition-all cursor-pointer select-none">
-                        <input
-                          type="checkbox"
-                          checked={isAdmin}
-                          onChange={(e) => setIsAdmin(e.target.checked)}
-                          className="w-4 h-4 rounded border-purple-800 text-purple-600 focus:ring-purple-500 bg-[#0d0a18] cursor-pointer"
-                        />
-                        <Shield className={`w-3.5 h-3.5 ${isAdmin ? 'text-amber-400' : 'text-zinc-500'}`} />
-                        <span className="text-xs text-zinc-300 font-medium">
-                          Definir como Administrador do Sistema
-                        </span>
-                        {isAdmin && (
-                          <span className="ml-auto text-[10px] uppercase font-bold px-1.5 py-0.5 bg-amber-500/20 text-amber-300 rounded">
-                            Admin
-                          </span>
-                        )}
+                    <div className="pt-1 space-y-1.5">
+                      <label className="block text-[11px] font-medium text-purple-200">
+                        5. Tipo de Perfil de Acesso *
                       </label>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setRole('user')}
+                          className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                            role === 'user'
+                              ? 'bg-purple-900/60 border-purple-400 text-white shadow-md'
+                              : 'bg-[#120e20] border-purple-900/40 text-zinc-300 hover:border-purple-600/50'
+                          }`}
+                        >
+                          <div className="flex items-center gap-1.5 font-bold text-xs">
+                            <User className="w-3.5 h-3.5 text-purple-400" />
+                            <span>Padrão</span>
+                          </div>
+                          <p className="text-[10px] text-zinc-400 mt-0.5 leading-tight">
+                            Cria e edita as próprias oitivas.
+                          </p>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setRole('viewer')}
+                          className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                            role === 'viewer'
+                              ? 'bg-sky-950/70 border-sky-400 text-white shadow-md'
+                              : 'bg-[#120e20] border-purple-900/40 text-zinc-300 hover:border-sky-500/50'
+                          }`}
+                        >
+                          <div className="flex items-center gap-1.5 font-bold text-xs">
+                            <Eye className="w-3.5 h-3.5 text-sky-400" />
+                            <span>Visualizador</span>
+                          </div>
+                          <p className="text-[10px] text-zinc-400 mt-0.5 leading-tight">
+                            Vê todas as oitivas, pesquisa e imprime (sem editar).
+                          </p>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setRole('admin')}
+                          className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                            role === 'admin'
+                              ? 'bg-amber-950/60 border-amber-400 text-white shadow-md'
+                              : 'bg-[#120e20] border-purple-900/40 text-zinc-300 hover:border-amber-500/50'
+                          }`}
+                        >
+                          <div className="flex items-center gap-1.5 font-bold text-xs">
+                            <Shield className="w-3.5 h-3.5 text-amber-400" />
+                            <span>Administrador</span>
+                          </div>
+                          <p className="text-[10px] text-zinc-400 mt-0.5 leading-tight">
+                            Acesso global e gestão completa do sistema.
+                          </p>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 ) : (

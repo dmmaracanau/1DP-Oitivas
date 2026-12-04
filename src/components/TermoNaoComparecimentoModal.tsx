@@ -42,6 +42,7 @@ interface TermoNaoComparecimentoModalProps {
   allOitivas?: Oitiva[];
   user?: UserProfile | null;
   onMarkStatusAsAbsent?: (oitivaId: string) => Promise<void> | void;
+  readOnly?: boolean;
 }
 
 const MOTIVOS_PREDEFINIDOS = [
@@ -88,7 +89,8 @@ export const TermoNaoComparecimentoModal: React.FC<TermoNaoComparecimentoModalPr
   oitiva,
   allOitivas = [],
   user,
-  onMarkStatusAsAbsent
+  onMarkStatusAsAbsent,
+  readOnly = false
 }) => {
   const { isDark } = useTheme();
   const [delegadosList, setDelegadosList] = useState<DelegadoInfo[]>([]);
@@ -368,6 +370,7 @@ export const TermoNaoComparecimentoModal: React.FC<TermoNaoComparecimentoModalPr
   };
 
   const handleMarkAbsentAndDownload = async () => {
+    if (readOnly) return;
     setIsMarkingAbsent(true);
     try {
       if (onMarkStatusAsAbsent) {
@@ -450,6 +453,13 @@ ${data.dpcMatricula ? `Mat. ${data.dpcMatricula}` : ''}                     ${da
                 <span className={`text-[10px] font-medium ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>
                   Ofício & Termo de Ausência
                 </span>
+                {readOnly && (
+                  <span className={`text-[10px] font-black px-2 py-0.5 rounded-full border ${
+                    isDark ? 'bg-sky-950 text-sky-200 border-sky-400' : 'bg-sky-100 text-sky-950 border-sky-400'
+                  }`}>
+                    SOMENTE LEITURA
+                  </span>
+                )}
               </div>
               <h2 className={`text-base sm:text-lg font-bold tracking-tight mt-0.5 ${isDark ? 'text-white' : 'text-slate-900'}`}>
                 Gerar Termo de Não Comparecimento
@@ -541,7 +551,7 @@ ${data.dpcMatricula ? `Mat. ${data.dpcMatricula}` : ''}                     ${da
                         </div>
                       </div>
 
-                      {scheduleAttempts.length > 1 && (
+                      {!readOnly && scheduleAttempts.length > 1 && (
                         <button
                           type="button"
                           onClick={() => handleRemoveAttempt(idx)}
@@ -562,8 +572,9 @@ ${data.dpcMatricula ? `Mat. ${data.dpcMatricula}` : ''}                     ${da
                         type="text"
                         value={att.observation || ''}
                         onChange={(e) => handleUpdateAttemptObservation(idx, e.target.value)}
+                        disabled={readOnly}
                         placeholder="Ex: Mandado entregue via WhatsApp, ausente sem justificativa, viagem informada..."
-                        className="w-full bg-[#0a0714] border border-purple-800/40 hover:border-purple-600/70 focus:border-purple-400 rounded-lg px-2.5 py-1 text-xs text-white placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-purple-400/50 transition-all"
+                        className="w-full bg-[#0a0714] border border-purple-800/40 hover:border-purple-600/70 focus:border-purple-400 rounded-lg px-2.5 py-1 text-xs text-white placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-purple-400/50 transition-all disabled:opacity-60"
                       />
                     </div>
                   </div>
@@ -571,7 +582,7 @@ ${data.dpcMatricula ? `Mat. ${data.dpcMatricula}` : ''}                     ${da
               </div>
 
               {/* Botão para adicionar notificação anterior manualmente se necessário */}
-              {!showAddAttemptForm ? (
+              {!readOnly && (!showAddAttemptForm ? (
                 <button
                   type="button"
                   onClick={() => setShowAddAttemptForm(true)}
@@ -634,8 +645,9 @@ ${data.dpcMatricula ? `Mat. ${data.dpcMatricula}` : ''}                     ${da
                     >
                       Adicionar
                     </button>
+                    </div>
                   </div>
-                </div>
+                )
               )}
             </div>
 
@@ -656,7 +668,8 @@ ${data.dpcMatricula ? `Mat. ${data.dpcMatricula}` : ''}                     ${da
                   <select
                     value={selectedMotivoCategoria}
                     onChange={(e) => handleSelectMotivo(e.target.value)}
-                    className="w-full bg-[#100c1e] border-2 border-purple-600/70 rounded-xl px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:ring-2 focus:ring-purple-400"
+                    disabled={readOnly}
+                    className="w-full bg-[#100c1e] border-2 border-purple-600/70 rounded-xl px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:ring-2 focus:ring-purple-400 disabled:opacity-60"
                   >
                     {MOTIVOS_PREDEFINIDOS.map((m) => (
                       <option key={m.value} value={m.value}>
@@ -674,21 +687,23 @@ ${data.dpcMatricula ? `Mat. ${data.dpcMatricula}` : ''}                     ${da
                     type="date"
                     value={termoDate}
                     onChange={(e) => setTermoDate(e.target.value)}
-                    className="w-full bg-[#100c1e] border-2 border-purple-600/70 rounded-xl px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:ring-2 focus:ring-purple-400"
+                    disabled={readOnly}
+                    className="w-full bg-[#100c1e] border-2 border-purple-600/70 rounded-xl px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:ring-2 focus:ring-purple-400 disabled:opacity-60"
                   />
                 </div>
               </div>
 
               <div>
                 <label className="block text-[10px] font-bold text-zinc-300 uppercase mb-1">
-                  Texto / Certidão Circunstanciada (Editável):
+                  Texto / Certidão Circunstanciada {readOnly ? '(Somente Leitura)' : '(Editável)'}:
                 </label>
                 <textarea
                   rows={4}
                   value={motivoDetalhado}
                   onChange={(e) => setMotivoDetalhado(e.target.value)}
+                  disabled={readOnly}
                   placeholder="Descreva detalhes específicos do não comparecimento, certidão do oficial que tentou a entrega, etc..."
-                  className="w-full bg-[#100c1e] border border-purple-700/60 rounded-xl p-3 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-purple-400 leading-relaxed"
+                  className="w-full bg-[#100c1e] border border-purple-700/60 rounded-xl p-3 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-purple-400 leading-relaxed disabled:opacity-60"
                 />
               </div>
             </div>
@@ -709,7 +724,7 @@ ${data.dpcMatricula ? `Mat. ${data.dpcMatricula}` : ''}                     ${da
                     <Building2 className="w-3.5 h-3.5" />
                     Autoridade Policial Presidente (DPC):
                   </span>
-                  {dpcOptions.length > 0 && (
+                  {!readOnly && dpcOptions.length > 0 && (
                     <select
                       onChange={(e) => handleDpcSelectChange(e.target.value)}
                       value={dpcName}
@@ -729,8 +744,9 @@ ${data.dpcMatricula ? `Mat. ${data.dpcMatricula}` : ''}                     ${da
                       type="text"
                       value={dpcName}
                       onChange={(e) => setDpcName(e.target.value)}
+                      disabled={readOnly}
                       placeholder="Nome do(a) Delegado(a)"
-                      className="w-full bg-[#0d0918] border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-bold"
+                      className="w-full bg-[#0d0918] border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-bold disabled:opacity-60"
                     />
                   </div>
                   <div>
@@ -738,8 +754,9 @@ ${data.dpcMatricula ? `Mat. ${data.dpcMatricula}` : ''}                     ${da
                       type="text"
                       value={dpcMatricula}
                       onChange={(e) => setDpcMatricula(e.target.value)}
+                      disabled={readOnly}
                       placeholder="Matrícula (ex: 301.942-1-0)"
-                      className="w-full bg-[#0d0918] border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-zinc-200"
+                      className="w-full bg-[#0d0918] border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 disabled:opacity-60"
                     />
                   </div>
                 </div>
@@ -753,41 +770,43 @@ ${data.dpcMatricula ? `Mat. ${data.dpcMatricula}` : ''}                     ${da
                     Oficial de Investigação Policial (OIP / Escrivão):
                   </span>
 
-                  <div className="flex items-center gap-1.5">
-                    {currentUserOipOption && (
-                      <button
-                        type="button"
-                        onClick={() => handleOipSelectChange(currentUserOipOption.nome)}
-                        className="px-2 py-0.5 bg-purple-900/60 hover:bg-purple-800 text-purple-200 hover:text-white border border-purple-500/50 rounded-md text-[10px] font-bold transition-colors cursor-pointer flex items-center gap-1"
-                        title="Preencher com o usuário logado da conta"
-                      >
-                        <User className="w-3 h-3 text-purple-300" />
-                        <span>Usar Meu Usuário</span>
-                      </button>
-                    )}
-
-                    <select
-                      onChange={(e) => handleOipSelectChange(e.target.value)}
-                      value={oipName}
-                      className="bg-[#1c1432] text-purple-200 border border-purple-500/40 rounded-lg px-2 py-0.5 text-[10px] font-semibold max-w-[210px] truncate"
-                    >
-                      <option value="">-- Catálogo de OIP --</option>
+                  {!readOnly && (
+                    <div className="flex items-center gap-1.5">
                       {currentUserOipOption && (
-                        <optgroup label="Usuário da Conta (Você)">
-                          <option value={currentUserOipOption.nome}>
-                            👤 {currentUserOipOption.nome} {currentUserOipOption.matricula ? `(Mat. ${currentUserOipOption.matricula})` : ''}
-                          </option>
-                        </optgroup>
+                        <button
+                          type="button"
+                          onClick={() => handleOipSelectChange(currentUserOipOption.nome)}
+                          className="px-2 py-0.5 bg-purple-900/60 hover:bg-purple-800 text-purple-200 hover:text-white border border-purple-500/50 rounded-md text-[10px] font-bold transition-colors cursor-pointer flex items-center gap-1"
+                          title="Preencher com o usuário logado da conta"
+                        >
+                          <User className="w-3 h-3 text-purple-300" />
+                          <span>Usar Meu Usuário</span>
+                        </button>
                       )}
-                      <optgroup label="Catálogo de Oficiais">
-                        {baseOipOptions.map((o) => (
-                          <option key={o.id} value={o.nome}>
-                            {o.nome} {o.matricula ? `(Mat. ${o.matricula})` : ''}
-                          </option>
-                        ))}
-                      </optgroup>
-                    </select>
-                  </div>
+
+                      <select
+                        onChange={(e) => handleOipSelectChange(e.target.value)}
+                        value={oipName}
+                        className="bg-[#1c1432] text-purple-200 border border-purple-500/40 rounded-lg px-2 py-0.5 text-[10px] font-semibold max-w-[210px] truncate"
+                      >
+                        <option value="">-- Catálogo de OIP --</option>
+                        {currentUserOipOption && (
+                          <optgroup label="Usuário da Conta (Você)">
+                            <option value={currentUserOipOption.nome}>
+                              👤 {currentUserOipOption.nome} {currentUserOipOption.matricula ? `(Mat. ${currentUserOipOption.matricula})` : ''}
+                            </option>
+                          </optgroup>
+                        )}
+                        <optgroup label="Catálogo de Oficiais">
+                          {baseOipOptions.map((o) => (
+                            <option key={o.id} value={o.nome}>
+                              {o.nome} {o.matricula ? `(Mat. ${o.matricula})` : ''}
+                            </option>
+                          ))}
+                        </optgroup>
+                      </select>
+                    </div>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
@@ -796,8 +815,9 @@ ${data.dpcMatricula ? `Mat. ${data.dpcMatricula}` : ''}                     ${da
                       type="text"
                       value={oipName}
                       onChange={(e) => setOipName(e.target.value)}
+                      disabled={readOnly}
                       placeholder="Nome do(a) Policial / OIP / Escrivão(ã)"
-                      className="w-full bg-[#0d0918] border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-semibold"
+                      className="w-full bg-[#0d0918] border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-semibold disabled:opacity-60"
                     />
                   </div>
                   <div className="sm:col-span-3">
@@ -805,8 +825,9 @@ ${data.dpcMatricula ? `Mat. ${data.dpcMatricula}` : ''}                     ${da
                       type="text"
                       value={oipMatricula}
                       onChange={(e) => setOipMatricula(e.target.value)}
+                      disabled={readOnly}
                       placeholder="Matrícula"
-                      className="w-full bg-[#0d0918] border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-zinc-300 font-mono"
+                      className="w-full bg-[#0d0918] border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-zinc-300 font-mono disabled:opacity-60"
                     />
                   </div>
                   <div className="sm:col-span-3">
@@ -814,8 +835,9 @@ ${data.dpcMatricula ? `Mat. ${data.dpcMatricula}` : ''}                     ${da
                       type="text"
                       value={oipCargo}
                       onChange={(e) => setOipCargo(e.target.value)}
+                      disabled={readOnly}
                       placeholder="Cargo"
-                      className="w-full bg-[#0d0918] border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-zinc-300"
+                      className="w-full bg-[#0d0918] border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-zinc-300 disabled:opacity-60"
                     />
                   </div>
                 </div>
@@ -1025,17 +1047,19 @@ ${data.dpcMatricula ? `Mat. ${data.dpcMatricula}` : ''}                     ${da
               <span>{isGenerating ? 'Gerando PDF...' : 'Baixar Termo em PDF'}</span>
             </button>
 
-            <button
-              id="btn-mark-absent-and-download"
-              type="button"
-              disabled={isGenerating || isMarkingAbsent}
-              onClick={handleMarkAbsentAndDownload}
-              className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-rose-600 via-rose-500 to-rose-600 hover:from-rose-500 hover:to-rose-400 text-white font-black rounded-xl border-2 border-rose-300 shadow-lg shadow-rose-950/80 transition-all cursor-pointer hover:scale-[1.02] disabled:opacity-50"
-              title="Atualiza o status da oitiva no banco para 'Não Compareceu' e faz o download do termo em PDF"
-            >
-              <FileCheck className="w-4 h-4" />
-              <span>{isMarkingAbsent ? 'Processando...' : 'Marcar Falta & Baixar Termo'}</span>
-            </button>
+            {!readOnly && onMarkStatusAsAbsent && (
+              <button
+                id="btn-mark-absent-and-download"
+                type="button"
+                disabled={isGenerating || isMarkingAbsent}
+                onClick={handleMarkAbsentAndDownload}
+                className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-rose-600 via-rose-500 to-rose-600 hover:from-rose-500 hover:to-rose-400 text-white font-black rounded-xl border-2 border-rose-300 shadow-lg shadow-rose-950/80 transition-all cursor-pointer hover:scale-[1.02] disabled:opacity-50"
+                title="Atualiza o status da oitiva no banco para 'Não Compareceu' e faz o download do termo em PDF"
+              >
+                <FileCheck className="w-4 h-4" />
+                <span>{isMarkingAbsent ? 'Processando...' : 'Marcar Falta & Baixar Termo'}</span>
+              </button>
+            )}
           </div>
 
         </div>

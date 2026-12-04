@@ -25,6 +25,7 @@ interface DelegadoSelectorModalProps {
   currentSelectedNome?: string;
   user?: UserProfile | null;
   isAdmin?: boolean;
+  readOnly?: boolean;
 }
 
 export const DelegadoSelectorModal: React.FC<DelegadoSelectorModalProps> = ({
@@ -32,7 +33,8 @@ export const DelegadoSelectorModal: React.FC<DelegadoSelectorModalProps> = ({
   onClose,
   onSelectDelegado,
   currentSelectedNome,
-  user
+  user,
+  readOnly = false
 }) => {
   const { isDark } = useTheme();
   const [delegados, setDelegados] = useState<DelegadoInfo[]>([]);
@@ -84,6 +86,7 @@ export const DelegadoSelectorModal: React.FC<DelegadoSelectorModalProps> = ({
   };
 
   const handleStartAdd = () => {
+    if (readOnly) return;
     setEditingId(null);
     setFormCategory(activeCategory);
     setFormNome('');
@@ -98,6 +101,7 @@ export const DelegadoSelectorModal: React.FC<DelegadoSelectorModalProps> = ({
 
   const handleStartEdit = (d: DelegadoInfo, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
+    if (readOnly) return;
     setEditingId(d.id);
     setFormCategory(d.category || activeCategory);
     setFormNome(d.nome);
@@ -112,6 +116,7 @@ export const DelegadoSelectorModal: React.FC<DelegadoSelectorModalProps> = ({
 
   const handleSaveDelegado = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (readOnly) return;
 
     if (!formNome.trim()) {
       showMsg(`O nome do profissional (${formCategory.toUpperCase()}) é obrigatório.`, 'error');
@@ -145,11 +150,12 @@ export const DelegadoSelectorModal: React.FC<DelegadoSelectorModalProps> = ({
 
   const handleRequestDelete = (delegado: DelegadoInfo, e: React.MouseEvent) => {
     e.stopPropagation();
+    if (readOnly) return;
     setDelegadoToDelete(delegado);
   };
 
   const handleConfirmDelete = async () => {
-    if (!delegadoToDelete) return;
+    if (readOnly || !delegadoToDelete) return;
     setIsDeleting(true);
     try {
       const nomeRemovido = delegadoToDelete.nome;
@@ -164,6 +170,7 @@ export const DelegadoSelectorModal: React.FC<DelegadoSelectorModalProps> = ({
   };
 
   const handleSelect = (delegado: DelegadoInfo) => {
+    if (readOnly) return;
     delegadoService.setLastSelectedDelegado(delegado.nome);
     if (onSelectDelegado) {
       onSelectDelegado(delegado);
@@ -223,9 +230,18 @@ export const DelegadoSelectorModal: React.FC<DelegadoSelectorModalProps> = ({
                   }`}>
                     Sincronizado em Tempo Real
                   </span>
+                  {readOnly && (
+                    <span className={`px-2 py-0.5 text-[10px] font-black rounded-full border ${
+                      isDark ? 'bg-sky-950 text-sky-200 border-sky-400' : 'bg-sky-100 text-sky-950 border-sky-400'
+                    }`}>
+                      SOMENTE LEITURA
+                    </span>
+                  )}
                 </div>
                 <p className={`text-xs ${isDark ? 'text-zinc-300' : 'text-slate-600'}`}>
-                  Gerencie as autoridades policiais (DPC) e oficiais de investigação (OIP). Dados disponíveis de forma síncrona para toda a equipe.
+                  {readOnly
+                    ? 'Consulta ao catálogo de autoridades policiais (DPC) e oficiais de investigação (OIP) em modo somente leitura.'
+                    : 'Gerencie as autoridades policiais (DPC) e oficiais de investigação (OIP). Dados disponíveis de forma síncrona para toda a equipe.'}
                 </p>
               </div>
             </div>
@@ -308,7 +324,10 @@ export const DelegadoSelectorModal: React.FC<DelegadoSelectorModalProps> = ({
             <div className="flex items-center gap-2">
               <Info className={`w-4 h-4 shrink-0 ${isDark ? 'text-purple-400' : 'text-purple-700'}`} />
               <span>
-                Visualizando categoria <strong>{activeCategory.toUpperCase()}</strong>. Todos os usuários podem gerenciar e sincronizar cadastros.
+                Visualizando categoria <strong>{activeCategory.toUpperCase()}</strong>.{' '}
+                {readOnly
+                  ? 'Modo Visualizador: consulta e pesquisa em modo somente leitura.'
+                  : 'Todos os usuários podem gerenciar e sincronizar cadastros.'}
               </span>
             </div>
             <span className={`text-[11px] font-mono shrink-0 ${isDark ? 'text-purple-300/80' : 'text-purple-800'}`}>
@@ -349,23 +368,25 @@ export const DelegadoSelectorModal: React.FC<DelegadoSelectorModalProps> = ({
                 />
               </div>
 
-              <button
-                id="btn-add-delegado"
-                type="button"
-                onClick={handleStartAdd}
-                className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 shadow-md ${
-                  isDark
-                    ? 'bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white border border-purple-400/60 shadow-purple-950/50'
-                    : 'bg-purple-100 hover:bg-purple-200 text-purple-950 border-2 border-purple-300'
-                }`}
-              >
-                <Plus className="w-4 h-4" />
-                <span>Adicionar {activeCategory.toUpperCase()}</span>
-              </button>
+              {!readOnly && (
+                <button
+                  id="btn-add-delegado"
+                  type="button"
+                  onClick={handleStartAdd}
+                  className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 shadow-md ${
+                    isDark
+                      ? 'bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white border border-purple-400/60 shadow-purple-950/50'
+                      : 'bg-purple-100 hover:bg-purple-200 text-purple-950 border-2 border-purple-300'
+                  }`}
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Adicionar {activeCategory.toUpperCase()}</span>
+                </button>
+              )}
             </div>
 
             {/* New / Edit Form */}
-            {isAddingNew && (
+            {!readOnly && isAddingNew && (
               <form onSubmit={handleSaveDelegado} className={`p-4 border-2 rounded-2xl space-y-3.5 shadow-xl animate-fade-in ${
                 isDark ? 'bg-[#181329] border-purple-500/50' : 'bg-purple-50/60 border-purple-200'
               }`}>
@@ -585,8 +606,8 @@ export const DelegadoSelectorModal: React.FC<DelegadoSelectorModalProps> = ({
                   return (
                     <div
                       key={delegado.id}
-                      onClick={() => handleSelect(delegado)}
-                      className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between gap-3 group ${
+                      onClick={readOnly ? undefined : () => handleSelect(delegado)}
+                      className={`p-3.5 rounded-2xl border transition-all ${readOnly ? 'cursor-default' : 'cursor-pointer'} flex flex-col justify-between gap-3 group ${
                         isSelected
                           ? isDark
                             ? 'bg-purple-950/70 border-purple-500/80 ring-1 ring-purple-500 shadow-lg shadow-purple-950/50'
@@ -634,58 +655,60 @@ export const DelegadoSelectorModal: React.FC<DelegadoSelectorModalProps> = ({
                         </div>
                       </div>
 
-                      <div className={`flex items-center justify-between pt-2 border-t shrink-0 ${
-                        isDark ? 'border-purple-900/20' : 'border-slate-100'
-                      }`}>
-                        {/* ACTION CONTROLS: EDIT & DELETE */}
-                        <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-                          <button
-                            id={`edit-delegado-${delegado.id}`}
-                            type="button"
-                            onClick={(e) => handleStartEdit(delegado, e)}
-                            className={`p-1.5 rounded-lg transition-colors cursor-pointer border border-transparent ${
-                              isDark 
-                                ? 'text-zinc-400 hover:text-purple-200 hover:bg-purple-900/60 hover:border-purple-600/40' 
-                                : 'text-slate-600 hover:text-slate-950 hover:bg-purple-100 hover:border-purple-300'
-                            }`}
-                            title={`Editar cadastro deste ${activeCategory.toUpperCase()}`}
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
-
-                          <button
-                            id={`delete-delegado-${delegado.id}`}
-                            type="button"
-                            onClick={(e) => handleRequestDelete(delegado, e)}
-                            className={`p-1.5 rounded-lg transition-colors cursor-pointer border border-transparent ${
-                              isDark 
-                                ? 'text-zinc-400 hover:text-rose-400 hover:bg-rose-950/60 hover:border-rose-600/40' 
-                                : 'text-slate-600 hover:text-rose-700 hover:bg-rose-100 hover:border-rose-300'
-                            }`}
-                            title="Remover do catálogo compartilhado"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-
-                        {/* SELECTION BUTTON */}
-                        <div className={`px-2.5 py-1 rounded-xl text-xs font-semibold flex items-center gap-1 transition-all ${
-                          isSelected 
-                            ? 'bg-purple-600 text-white shadow-sm ring-1 ring-purple-400' 
-                            : isDark
-                              ? 'bg-[#211b36] text-purple-300 group-hover:bg-purple-600 group-hover:text-white'
-                              : 'bg-purple-100 text-purple-950 group-hover:bg-purple-200 border border-purple-200'
+                      {!readOnly && (
+                        <div className={`flex items-center justify-between pt-2 border-t shrink-0 ${
+                          isDark ? 'border-purple-900/20' : 'border-slate-100'
                         }`}>
-                          {isSelected ? (
-                            <>
-                              <Check className="w-3.5 h-3.5" />
-                              <span>Selecionado</span>
-                            </>
-                          ) : (
-                            <span>Selecionar</span>
-                          )}
+                          {/* ACTION CONTROLS: EDIT & DELETE */}
+                          <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                            <button
+                              id={`edit-delegado-${delegado.id}`}
+                              type="button"
+                              onClick={(e) => handleStartEdit(delegado, e)}
+                              className={`p-1.5 rounded-lg transition-colors cursor-pointer border border-transparent ${
+                                isDark 
+                                  ? 'text-zinc-400 hover:text-purple-200 hover:bg-purple-900/60 hover:border-purple-600/40' 
+                                  : 'text-slate-600 hover:text-slate-950 hover:bg-purple-100 hover:border-purple-300'
+                              }`}
+                              title={`Editar cadastro deste ${activeCategory.toUpperCase()}`}
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </button>
+
+                            <button
+                              id={`delete-delegado-${delegado.id}`}
+                              type="button"
+                              onClick={(e) => handleRequestDelete(delegado, e)}
+                              className={`p-1.5 rounded-lg transition-colors cursor-pointer border border-transparent ${
+                                isDark 
+                                  ? 'text-zinc-400 hover:text-rose-400 hover:bg-rose-950/60 hover:border-rose-600/40' 
+                                  : 'text-slate-600 hover:text-rose-700 hover:bg-rose-100 hover:border-rose-300'
+                              }`}
+                              title="Remover do catálogo compartilhado"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+
+                          {/* SELECTION BUTTON */}
+                          <div className={`px-2.5 py-1 rounded-xl text-xs font-semibold flex items-center gap-1 transition-all ${
+                            isSelected 
+                              ? 'bg-purple-600 text-white shadow-sm ring-1 ring-purple-400' 
+                              : isDark
+                                ? 'bg-[#211b36] text-purple-300 group-hover:bg-purple-600 group-hover:text-white'
+                                : 'bg-purple-100 text-purple-950 group-hover:bg-purple-200 border border-purple-200'
+                          }`}>
+                            {isSelected ? (
+                              <>
+                                <Check className="w-3.5 h-3.5" />
+                                <span>Selecionado</span>
+                              </>
+                            ) : (
+                              <span>Selecionar</span>
+                            )}
+                          </div>
                         </div>
-                      </div>
+                      )}
                     </div>
                   );
                 })}

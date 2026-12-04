@@ -19,7 +19,7 @@ import {
   Check
 } from 'lucide-react';
 import { Oitiva, HearingStatus } from '../types/oitiva';
-import { formatDateBR, formatPhone, getRoleBadgeClasses } from '../utils/formatters';
+import { formatDateBR, formatPhone, getRoleBadgeClasses, getCreatorFullName } from '../utils/formatters';
 import { useTheme } from '../context/ThemeContext';
 
 interface OitivaTooltipProps {
@@ -30,6 +30,7 @@ interface OitivaTooltipProps {
   onToggleIntimationSent?: (id: string, nextSent: boolean) => void;
   onOpenWhatsApp?: (oitiva: Oitiva) => void;
   disabled?: boolean;
+  readOnly?: boolean;
 }
 
 const STATUS_LIST: { 
@@ -109,7 +110,8 @@ export const OitivaTooltip: React.FC<OitivaTooltipProps> = ({
   onQuickStatusChange,
   onToggleIntimationSent,
   onOpenWhatsApp,
-  disabled = false
+  disabled = false,
+  readOnly = false
 }) => {
   const { isDark } = useTheme();
   const [isOpen, setIsOpen] = useState(false);
@@ -257,7 +259,7 @@ export const OitivaTooltip: React.FC<OitivaTooltipProps> = ({
   const handleQuickStatus = (e: React.MouseEvent, targetStatus: HearingStatus) => {
     e.stopPropagation();
     e.preventDefault();
-    if (targetStatus === oitiva.status) return;
+    if (readOnly || targetStatus === oitiva.status) return;
 
     setStatusChanging(targetStatus);
     if (onQuickStatusChange) {
@@ -271,6 +273,7 @@ export const OitivaTooltip: React.FC<OitivaTooltipProps> = ({
   // Status atual estilizado
   const currentStatusConfig = STATUS_LIST.find(s => s.status === oitiva.status) || STATUS_LIST[0];
   const CurrentIcon = currentStatusConfig.icon;
+  const creatorName = getCreatorFullName(oitiva);
 
   return (
     <div
@@ -430,54 +433,107 @@ export const OitivaTooltip: React.FC<OitivaTooltipProps> = ({
                   </span>
                 </div>
               )}
+
+              {/* Policial que criou a oitiva */}
+              {creatorName && (
+                <div className={`flex items-start justify-between gap-2 pt-1 mt-1 border-t ${
+                  isDark ? 'border-purple-800/40' : 'border-slate-200'
+                }`}>
+                  <span className={`font-bold flex items-center gap-1 shrink-0 ${isDark ? 'text-purple-300' : 'text-slate-600'}`}>
+                    <User className={`w-3 h-3 ${isDark ? 'text-purple-400' : 'text-purple-700'}`} />
+                    Criado por:
+                  </span>
+                  <span className={`text-right break-words font-bold ${isDark ? 'text-purple-100' : 'text-slate-950'}`} title={creatorName}>
+                    {creatorName}
+                  </span>
+                </div>
+              )}
             </div>
 
-            {/* Status da Intimação com alteração manual direta */}
+            {/* Status da Intimação */}
             <div className="mb-2">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  e.preventDefault();
-                  if (onToggleIntimationSent) {
-                    onToggleIntimationSent(oitiva.id, !oitiva.intimationSent);
-                  }
-                }}
-                className={`w-full p-2 rounded-xl border flex items-center justify-between transition-all cursor-pointer shadow-sm ${
-                  oitiva.intimationSent
-                    ? isDark
-                      ? 'bg-emerald-950/90 hover:bg-emerald-900 border-emerald-500/70 text-emerald-200'
-                      : 'bg-emerald-100 hover:bg-emerald-200 border-emerald-300 text-emerald-950 font-bold'
-                    : isDark
-                      ? 'bg-amber-950/70 hover:bg-amber-900/80 border-amber-500/60 text-amber-200'
-                      : 'bg-amber-100 hover:bg-amber-200 border-amber-300 text-amber-950 font-bold'
-                }`}
-                title="Clique para alternar o status da intimação manualmente"
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  {oitiva.intimationSent ? (
-                    <CheckCircle2 className={`w-4 h-4 shrink-0 ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`} />
-                  ) : (
-                    <AlertCircle className={`w-4 h-4 shrink-0 ${isDark ? 'text-amber-400' : 'text-amber-700'}`} />
-                  )}
-                  <div className="text-left truncate">
-                    <span className="text-[9px] uppercase font-extrabold tracking-wider block opacity-80 leading-tight">
-                      Intimação:
-                    </span>
-                    <span className={`text-[11px] font-black truncate block leading-tight ${isDark ? 'text-white' : 'text-slate-950'}`}>
-                      {oitiva.intimationSent ? 'ENVIADA / EMITIDA' : 'PENDENTE DE ENVIO'}
-                    </span>
+              {readOnly ? (
+                <div
+                  className={`w-full p-2 rounded-xl border flex items-center justify-between shadow-sm ${
+                    oitiva.intimationSent
+                      ? isDark
+                        ? 'bg-emerald-950/90 border-emerald-500/70 text-emerald-200'
+                        : 'bg-emerald-100 border-emerald-300 text-emerald-950 font-bold'
+                      : isDark
+                        ? 'bg-amber-950/70 border-amber-500/60 text-amber-200'
+                        : 'bg-amber-100 border-amber-300 text-amber-950 font-bold'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    {oitiva.intimationSent ? (
+                      <CheckCircle2 className={`w-4 h-4 shrink-0 ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`} />
+                    ) : (
+                      <AlertCircle className={`w-4 h-4 shrink-0 ${isDark ? 'text-amber-400' : 'text-amber-700'}`} />
+                    )}
+                    <div className="text-left truncate">
+                      <span className="text-[9px] uppercase font-extrabold tracking-wider block opacity-80 leading-tight">
+                        Intimação:
+                      </span>
+                      <span className={`text-[11px] font-black truncate block leading-tight ${isDark ? 'text-white' : 'text-slate-950'}`}>
+                        {oitiva.intimationSent ? 'ENVIADA / EMITIDA' : 'PENDENTE DE ENVIO'}
+                      </span>
+                    </div>
                   </div>
-                </div>
 
-                <span className={`text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wider shrink-0 border ${
-                  oitiva.intimationSent
-                    ? isDark ? 'bg-emerald-500 text-emerald-950' : 'bg-emerald-200 text-emerald-950 border-emerald-400'
-                    : isDark ? 'bg-amber-500/30 text-amber-300 border-amber-500/50' : 'bg-amber-200 text-amber-950 border-amber-400'
-                }`}>
-                  {oitiva.intimationSent ? 'Enviada' : 'Mudar'}
-                </span>
-              </button>
+                  <span className={`text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wider shrink-0 border ${
+                    oitiva.intimationSent
+                      ? isDark ? 'bg-emerald-500 text-emerald-950 border-emerald-400' : 'bg-emerald-200 text-emerald-950 border-emerald-400'
+                      : isDark ? 'bg-amber-500/30 text-amber-300 border-amber-500/50' : 'bg-amber-200 text-amber-950 border-amber-400'
+                  }`}>
+                    {oitiva.intimationSent ? 'Enviada' : 'Pendente'}
+                  </span>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    if (onToggleIntimationSent) {
+                      onToggleIntimationSent(oitiva.id, !oitiva.intimationSent);
+                    }
+                  }}
+                  className={`w-full p-2 rounded-xl border flex items-center justify-between transition-all cursor-pointer shadow-sm ${
+                    oitiva.intimationSent
+                      ? isDark
+                        ? 'bg-emerald-950/90 hover:bg-emerald-900 border-emerald-500/70 text-emerald-200'
+                        : 'bg-emerald-100 hover:bg-emerald-200 border-emerald-300 text-emerald-950 font-bold'
+                      : isDark
+                        ? 'bg-amber-950/70 hover:bg-amber-900/80 border-amber-500/60 text-amber-200'
+                        : 'bg-amber-100 hover:bg-amber-200 border-amber-300 text-amber-950 font-bold'
+                  }`}
+                  title="Clique para alternar o status da intimação manualmente"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    {oitiva.intimationSent ? (
+                      <CheckCircle2 className={`w-4 h-4 shrink-0 ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`} />
+                    ) : (
+                      <AlertCircle className={`w-4 h-4 shrink-0 ${isDark ? 'text-amber-400' : 'text-amber-700'}`} />
+                    )}
+                    <div className="text-left truncate">
+                      <span className="text-[9px] uppercase font-extrabold tracking-wider block opacity-80 leading-tight">
+                        Intimação:
+                      </span>
+                      <span className={`text-[11px] font-black truncate block leading-tight ${isDark ? 'text-white' : 'text-slate-950'}`}>
+                        {oitiva.intimationSent ? 'ENVIADA / EMITIDA' : 'PENDENTE DE ENVIO'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <span className={`text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wider shrink-0 border ${
+                    oitiva.intimationSent
+                      ? isDark ? 'bg-emerald-500 text-emerald-950' : 'bg-emerald-200 text-emerald-950 border-emerald-400'
+                      : isDark ? 'bg-amber-500/30 text-amber-300 border-amber-500/50' : 'bg-amber-200 text-amber-950 border-amber-400'
+                  }`}>
+                    {oitiva.intimationSent ? 'Enviada' : 'Mudar'}
+                  </span>
+                </button>
+              )}
             </div>
 
             {/* Current Status Display */}
@@ -504,7 +560,7 @@ export const OitivaTooltip: React.FC<OitivaTooltipProps> = ({
             </div>
 
             {/* Status Change Shortcut Buttons */}
-            {onQuickStatusChange && (
+            {!readOnly && onQuickStatusChange && (
               <div className={`pt-1.5 border-t ${isDark ? 'border-purple-700/50' : 'border-purple-200'}`}>
                 <p className={`text-[9px] font-black uppercase tracking-wider mb-1 flex items-center justify-between ${
                   isDark ? 'text-purple-300' : 'text-purple-900'
@@ -554,7 +610,7 @@ export const OitivaTooltip: React.FC<OitivaTooltipProps> = ({
             <div className={`mt-2.5 pt-2 border-t flex items-center justify-between gap-2 ${
               isDark ? 'border-purple-700/50' : 'border-purple-200'
             }`}>
-              {oitiva.phone && onOpenWhatsApp && (
+              {!readOnly && oitiva.phone && onOpenWhatsApp && (
                 <button
                   type="button"
                   onClick={(e) => {

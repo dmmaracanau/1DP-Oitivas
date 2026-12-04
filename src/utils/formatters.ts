@@ -9,6 +9,23 @@ export function getFirstName(fullName?: string): string {
   return clean.split(/\s+/)[0];
 }
 
+export function getCreatorFullName(oitiva?: { createdBy?: string; clerkName?: string } | null): string {
+  if (!oitiva) return '';
+  const rawCreator = (oitiva.createdBy || '').trim();
+  const normalized = rawCreator.toLowerCase();
+  if (
+    rawCreator &&
+    normalized !== 'cartório de oitivas' &&
+    normalized !== 'cartorio de oitivas' &&
+    normalized !== 'servidor'
+  ) {
+    return rawCreator;
+  }
+  const rawClerk = (oitiva.clerkName || '').trim();
+  if (rawClerk) return rawClerk;
+  return '';
+}
+
 export function formatCPF(value: string): string {
   const clean = value.replace(/\D/g, '').slice(0, 11);
   if (clean.length <= 3) return clean;

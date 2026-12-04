@@ -16,7 +16,7 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { Oitiva, HearingStatus, HearingRole } from '../types/oitiva';
-import { formatDateBR, getRoleBadgeClasses, getStatusBadgeClasses, generateWhatsAppReminder } from '../utils/formatters';
+import { formatDateBR, getRoleBadgeClasses, getStatusBadgeClasses, generateWhatsAppReminder, getCreatorFullName } from '../utils/formatters';
 import { useTheme } from '../context/ThemeContext';
 
 interface OitivaListViewProps {
@@ -32,6 +32,9 @@ interface OitivaListViewProps {
   onStatusFilterChange: (status: HearingStatus | 'TODOS') => void;
   onAddOitiva: () => void;
   onExportBackup?: () => void;
+  isAdmin?: boolean;
+  isViewer?: boolean;
+  readOnly?: boolean;
 }
 
 export const OitivaListView: React.FC<OitivaListViewProps> = ({
@@ -46,25 +49,37 @@ export const OitivaListView: React.FC<OitivaListViewProps> = ({
   statusFilter,
   onStatusFilterChange,
   onAddOitiva,
-  onExportBackup
+  onExportBackup,
+  isAdmin = false,
+  isViewer = false,
+  readOnly = false
 }) => {
   const { isDark } = useTheme();
   const [roleFilter, setRoleFilter] = useState<string>('TODOS');
+  const [creatorFilter, setCreatorFilter] = useState<string>('TODOS');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  const uniqueCreators = Array.from(
+    new Set<string>(oitivas.map(o => getCreatorFullName(o)).filter((n): n is string => Boolean(n)))
+  ).sort((a, b) => a.localeCompare(b, 'pt-BR'));
 
   // Filter oitivas
   const filtered = oitivas.filter((item) => {
+    const creatorName = getCreatorFullName(item);
+    const q = searchQuery.toLowerCase();
     const matchesSearch = 
-      item.personName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (item.procedureNumber && item.procedureNumber.toLowerCase().includes(searchQuery.toLowerCase())) ||
+      item.personName.toLowerCase().includes(q) ||
+      (item.procedureNumber && item.procedureNumber.toLowerCase().includes(q)) ||
       (item.cpf && item.cpf.includes(searchQuery)) ||
       (item.phone && item.phone.includes(searchQuery)) ||
-      (item.officerName && item.officerName.toLowerCase().includes(searchQuery.toLowerCase()));
+      (item.officerName && item.officerName.toLowerCase().includes(q)) ||
+      (creatorName && creatorName.toLowerCase().includes(q));
 
     const matchesStatus = statusFilter === 'TODOS' || item.status === statusFilter;
     const matchesRole = roleFilter === 'TODOS' || item.role === roleFilter;
+    const matchesCreator = creatorFilter === 'TODOS' || creatorName === creatorFilter;
 
-    return matchesSearch && matchesStatus && matchesRole;
+    return matchesSearch && matchesStatus && matchesRole && matchesCreator;
   }).sort((a, b) => {
     // Sort by date then time
     const dateComp = (a.date || '').localeCompare(b.date || '');
@@ -92,10 +107,30 @@ export const OitivaListView: React.FC<OitivaListViewProps> = ({
             </h2>
             <p className={`text-xs font-bold mt-0.5 ${isDark ? 'text-purple-200' : 'text-slate-600'}`}>
               {filtered.length} {filtered.length === 1 ? 'registro encontrado' : 'registros encontrados'}
+              {isAdmin ? ' • Visão Administrativa (Todos os Usuários)' : isViewer ? ' • Visão Visualizador — Somente Leitura (Todos os Usuários)' : ''}
             </p>
           </div>
 
           <div className="flex items-center gap-3 w-full md:w-auto flex-wrap">
+            {/* Filter by Policial (Criador) */}
+            {(isAdmin || isViewer || uniqueCreators.length > 1) && (
+              <select
+                value={creatorFilter}
+                onChange={(e) => setCreatorFilter(e.target.value)}
+                className={`border-2 text-xs font-bold rounded-xl px-3 py-2 focus:outline-none shadow-sm cursor-pointer max-w-[220px] ${
+                  isDark 
+                    ? 'bg-[#1f1638] border-purple-600/70 text-white focus:border-purple-400' 
+                    : 'bg-white border-slate-300 text-slate-900 focus:border-purple-500'
+                }`}
+                title="Filtrar por Policial criador"
+              >
+                <option value="TODOS">Todos os Policiais</option>
+                {uniqueCreators.map((name) => (
+                  <option key={name} value={name}>{name}</option>
+                ))}
+              </select>
+            )}
+
             {/* Filter by Role */}
             <select
               value={roleFilter}
@@ -114,7 +149,7 @@ export const OitivaListView: React.FC<OitivaListViewProps> = ({
               <option value="Informante">Informante</option>
             </select>
 
-            {onExportBackup && (
+            {!readOnly && onExportBackup && (
               <button
                 type="button"
                 onClick={onExportBackup}
@@ -130,16 +165,18 @@ export const OitivaListView: React.FC<OitivaListViewProps> = ({
               </button>
             )}
 
-            <button
-              onClick={onAddOitiva}
-              className={`px-4 py-2 border-2 rounded-xl text-xs font-black shadow-md transition-all cursor-pointer ${
-                isDark 
-                  ? 'bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white border-purple-300 shadow-purple-950/80' 
-                  : 'bg-purple-600 hover:bg-purple-700 text-white border-purple-700 shadow-sm'
-              }`}
-            >
-              + Nova Oitiva
-            </button>
+            {!readOnly && (
+              <button
+                onClick={onAddOitiva}
+                className={`px-4 py-2 border-2 rounded-xl text-xs font-black shadow-md transition-all cursor-pointer ${
+                  isDark 
+                    ? 'bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white border-purple-300 shadow-purple-950/80' 
+                    : 'bg-purple-600 hover:bg-purple-700 text-white border-purple-700 shadow-sm'
+                }`}
+              >
+                + Nova Oitiva
+              </button>
+            )}
           </div>
         </div>
 
@@ -157,6 +194,7 @@ export const OitivaListView: React.FC<OitivaListViewProps> = ({
                 <th className="py-3.5 px-4">Procedimento</th>
                 <th className="py-3.5 px-4">Condição</th>
                 <th className="py-3.5 px-4">Status</th>
+                <th className="py-3.5 px-4">Policial (Criador)</th>
                 <th className="py-3.5 px-4">Contato / Local</th>
                 <th className="py-3.5 px-4 text-right">Ações</th>
               </tr>
@@ -222,9 +260,21 @@ export const OitivaListView: React.FC<OitivaListViewProps> = ({
 
                     {/* Status */}
                     <td className="py-3.5 px-4 whitespace-nowrap">
-                      <span className={`text-xs font-black px-3 py-1 rounded-lg border-2 shadow-sm ${getStatusBadgeClasses(oitiva.status)}`}>
+                      <span className={`text-xs font-black px-3 py-1 rounded-lg border-2 shadow-sm ${getStatusBadgeClasses(oitiva.status, isDark)}`}>
                         {oitiva.status}
                       </span>
+                    </td>
+
+                    {/* Policial (Criador) */}
+                    <td className="py-3.5 px-4">
+                      <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-bold text-xs ${
+                        isDark
+                          ? 'bg-purple-950/60 border-purple-500/40 text-purple-200'
+                          : 'bg-purple-50 border-purple-200 text-purple-950'
+                      }`}>
+                        <User className={`w-3.5 h-3.5 shrink-0 ${isDark ? 'text-purple-300' : 'text-purple-700'}`} />
+                        <span>{getCreatorFullName(oitiva) || 'Não informado'}</span>
+                      </div>
                     </td>
 
                     {/* Contact & Location */}
@@ -243,7 +293,7 @@ export const OitivaListView: React.FC<OitivaListViewProps> = ({
                     {/* Action buttons */}
                     <td className="py-3.5 px-4 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                       <div className="flex items-center justify-end gap-1.5">
-                        {confirmDeleteId === oitiva.id ? (
+                        {!readOnly && confirmDeleteId === oitiva.id ? (
                           <div className={`flex items-center gap-1.5 p-1 rounded-xl border-2 ${
                             isDark ? 'bg-rose-950 border-rose-500' : 'bg-rose-50 border-rose-400'
                           }`}>
@@ -270,7 +320,7 @@ export const OitivaListView: React.FC<OitivaListViewProps> = ({
                           </div>
                         ) : (
                           <>
-                            {onOpenWhatsApp ? (
+                            {!readOnly && (onOpenWhatsApp ? (
                               <button
                                 type="button"
                                 onClick={() => onOpenWhatsApp(oitiva)}
@@ -297,12 +347,12 @@ export const OitivaListView: React.FC<OitivaListViewProps> = ({
                               >
                                 <Phone className="w-4 h-4" />
                               </a>
-                            ) : null}
+                            ) : null)}
 
                             <button
                               type="button"
                               onClick={() => onPrintIntimacao(oitiva)}
-                              className={`p-2 border-2 rounded-xl transition-all shadow-sm ${
+                              className={`p-2 border-2 rounded-xl transition-all shadow-sm cursor-pointer ${
                                 isDark 
                                   ? 'text-purple-200 hover:text-white bg-purple-950 hover:bg-purple-900 border-purple-400' 
                                   : 'text-purple-950 bg-purple-100 hover:bg-purple-200 border-purple-300 font-bold'
@@ -312,31 +362,35 @@ export const OitivaListView: React.FC<OitivaListViewProps> = ({
                               <FileText className="w-4 h-4" />
                             </button>
 
-                            <button
-                              type="button"
-                              onClick={() => onEditOitiva(oitiva)}
-                              className={`p-2 border-2 rounded-xl transition-all ${
-                                isDark 
-                                  ? 'text-zinc-300 hover:text-white hover:bg-purple-900 border-purple-700/60' 
-                                  : 'text-slate-700 hover:text-slate-900 hover:bg-slate-100 border-slate-300'
-                              }`}
-                              title="Editar"
-                            >
-                              <Edit3 className="w-4 h-4" />
-                            </button>
+                            {!readOnly && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => onEditOitiva(oitiva)}
+                                  className={`p-2 border-2 rounded-xl transition-all ${
+                                    isDark 
+                                      ? 'text-zinc-300 hover:text-white hover:bg-purple-900 border-purple-700/60' 
+                                      : 'text-slate-700 hover:text-slate-900 hover:bg-slate-100 border-slate-300'
+                                  }`}
+                                  title="Editar"
+                                >
+                                  <Edit3 className="w-4 h-4" />
+                                </button>
 
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteId(oitiva.id)}
-                              className={`p-2 border-2 rounded-xl transition-all ${
-                                isDark 
-                                  ? 'text-rose-300 hover:text-white hover:bg-rose-900 border-rose-700/60' 
-                                  : 'text-rose-950 bg-rose-50 hover:bg-rose-100 border-rose-300'
-                              }`}
-                              title="Excluir"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteId(oitiva.id)}
+                                  className={`p-2 border-2 rounded-xl transition-all ${
+                                    isDark 
+                                      ? 'text-rose-300 hover:text-white hover:bg-rose-900 border-rose-700/60' 
+                                      : 'text-rose-950 bg-rose-50 hover:bg-rose-100 border-rose-300'
+                                  }`}
+                                  title="Excluir"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </>
+                            )}
                           </>
                         )}
                       </div>
@@ -345,7 +399,7 @@ export const OitivaListView: React.FC<OitivaListViewProps> = ({
                 ))
               ) : (
                 <tr>
-                  <td colSpan={7} className={`py-12 text-center font-bold ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>
+                  <td colSpan={8} className={`py-12 text-center font-bold ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>
                     Nenhuma oitiva encontrada com os filtros selecionados.
                   </td>
                 </tr>

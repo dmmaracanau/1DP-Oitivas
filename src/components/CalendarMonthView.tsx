@@ -23,10 +23,11 @@ import {
   Calendar as CalendarIcon,
   Sparkles,
   MessageCircle,
-  ArrowLeftRight
+  ArrowLeftRight,
+  User
 } from 'lucide-react';
 import { Oitiva, HearingStatus, CalendarSpecialDate } from '../types/oitiva';
-import { getFirstName } from '../utils/formatters';
+import { getFirstName, getCreatorFullName } from '../utils/formatters';
 import { specialDateService } from '../services/specialDateService';
 import { OitivaTooltip } from './OitivaTooltip';
 import { HolidayTooltip } from './HolidayTooltip';
@@ -51,6 +52,8 @@ interface CalendarMonthViewProps {
   specialDates?: CalendarSpecialDate[];
   onOpenHolidaysModal?: (dateStr?: string) => void;
   isAdmin?: boolean;
+  isViewer?: boolean;
+  readOnly?: boolean;
 }
 
 const cycleHearingStatus = (current: HearingStatus): HearingStatus => {
@@ -75,7 +78,9 @@ export const CalendarMonthView: React.FC<CalendarMonthViewProps> = ({
   statusFilter,
   specialDates = [],
   onOpenHolidaysModal,
-  isAdmin = false
+  isAdmin = false,
+  isViewer = false,
+  readOnly = false
 }) => {
   const { isDark } = useTheme();
   const [hoveredDay, setHoveredDay] = useState<string | null>(null);
@@ -346,18 +351,20 @@ export const CalendarMonthView: React.FC<CalendarMonthViewProps> = ({
                   </p>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => onAddOitivaForDate(selectedMobileDate)}
-                  className={`flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-black shadow-md active:scale-95 transition-all ${
-                    isDark 
-                      ? 'bg-purple-600 hover:bg-purple-500 text-white shadow-purple-950/80' 
-                      : 'bg-purple-100 hover:bg-purple-200 text-purple-950 border border-purple-400 shadow-sm'
-                  }`}
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Agendar</span>
-                </button>
+                {!readOnly && (
+                  <button
+                    type="button"
+                    onClick={() => onAddOitivaForDate(selectedMobileDate)}
+                    className={`flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-black shadow-md active:scale-95 transition-all ${
+                      isDark 
+                        ? 'bg-purple-600 hover:bg-purple-500 text-white shadow-purple-950/80' 
+                        : 'bg-purple-100 hover:bg-purple-200 text-purple-950 border border-purple-400 shadow-sm'
+                    }`}
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Agendar</span>
+                  </button>
+                )}
               </div>
 
               {/* Holiday Card if any */}
@@ -402,27 +409,30 @@ export const CalendarMonthView: React.FC<CalendarMonthViewProps> = ({
               {selOitivas.length > 0 ? (
                 <div className="space-y-2.5">
                   {/* Subtle Swipe Guide Hint */}
-                  <div className={`flex items-center justify-between text-[10px] px-1 font-medium select-none ${
-                    isDark ? 'text-zinc-400' : 'text-slate-600'
-                  }`}>
-                    <span className={`flex items-center gap-1 font-semibold ${isDark ? 'text-emerald-400/90' : 'text-emerald-800'}`}>
-                      <span>👉 Deslize para Concluir</span>
-                    </span>
-                    <span className={`flex items-center gap-1 font-semibold ${isDark ? 'text-purple-300/80' : 'text-purple-800'}`}>
-                      <span>👈 Remarcar / Deletar</span>
-                    </span>
-                  </div>
+                  {!readOnly && (
+                    <div className={`flex items-center justify-between text-[10px] px-1 font-medium select-none ${
+                      isDark ? 'text-zinc-400' : 'text-slate-600'
+                    }`}>
+                      <span className={`flex items-center gap-1 font-semibold ${isDark ? 'text-emerald-400/90' : 'text-emerald-800'}`}>
+                        <span>👉 Deslize para Concluir</span>
+                      </span>
+                      <span className={`flex items-center gap-1 font-semibold ${isDark ? 'text-purple-300/80' : 'text-purple-800'}`}>
+                        <span>👈 Remarcar / Deletar</span>
+                      </span>
+                    </div>
+                  )}
 
                   {selOitivas.map((oitiva) => (
                     <SwipeableOitivaCard
                       key={oitiva.id}
                       oitiva={oitiva}
                       onSelectOitiva={onSelectOitiva}
-                      onQuickStatusChange={onQuickStatusChange}
-                      onToggleIntimationSent={onToggleIntimationSent}
-                      onOpenWhatsApp={onOpenWhatsApp}
-                      onDeleteOitiva={onDeleteOitiva}
-                      onRescheduleOitiva={onRescheduleOitiva}
+                      onQuickStatusChange={readOnly ? undefined : onQuickStatusChange}
+                      onToggleIntimationSent={readOnly ? undefined : onToggleIntimationSent}
+                      onOpenWhatsApp={readOnly ? undefined : onOpenWhatsApp}
+                      onDeleteOitiva={readOnly ? undefined : onDeleteOitiva}
+                      onRescheduleOitiva={readOnly ? undefined : onRescheduleOitiva}
+                      readOnly={readOnly}
                     />
                   ))}
                 </div>
@@ -436,18 +446,20 @@ export const CalendarMonthView: React.FC<CalendarMonthViewProps> = ({
                   <p className={`text-xs font-semibold ${isDark ? 'text-zinc-300' : 'text-slate-800'}`}>
                     Nenhuma oitiva agendada para {format(selDateObj, "dd 'de' MMMM", { locale: ptBR })}
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => onAddOitivaForDate(selectedMobileDate)}
-                    className={`mt-1 flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-black shadow-md ${
-                      isDark 
-                        ? 'bg-purple-700 active:bg-purple-600 text-white' 
-                        : 'bg-purple-100 active:bg-purple-200 text-purple-950 border border-purple-400'
-                    }`}
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Agendar Agora</span>
-                  </button>
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      onClick={() => onAddOitivaForDate(selectedMobileDate)}
+                      className={`mt-1 flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-black shadow-md ${
+                        isDark 
+                          ? 'bg-purple-700 active:bg-purple-600 text-white' 
+                          : 'bg-purple-100 active:bg-purple-200 text-purple-950 border border-purple-400'
+                      }`}
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Agendar Agora</span>
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -487,7 +499,7 @@ export const CalendarMonthView: React.FC<CalendarMonthViewProps> = ({
               <p className={`text-[11px] sm:text-xs font-medium ${
                 isDark ? 'text-purple-300' : 'text-slate-600'
               }`}>
-                Grade Mensal • Pautas, Feriados e Fins de Semana
+                Grade Mensal • Pautas, Feriados e Fins de Semana{isAdmin ? ' • Todos os Usuários' : isViewer ? ' • Todos os Usuários (Somente Leitura)' : ''}
               </p>
             </div>
           </div>
@@ -587,6 +599,7 @@ export const CalendarMonthView: React.FC<CalendarMonthViewProps> = ({
                 onMouseEnter={() => setHoveredDay(dayStr)}
                 onMouseLeave={() => setHoveredDay(null)}
                 onDragOver={(e) => {
+                  if (readOnly) return;
                   e.preventDefault();
                   e.dataTransfer.dropEffect = 'move';
                   if (dragOverDay !== dayStr) {
@@ -594,12 +607,14 @@ export const CalendarMonthView: React.FC<CalendarMonthViewProps> = ({
                   }
                 }}
                 onDragLeave={(e) => {
+                  if (readOnly) return;
                   if (e.currentTarget.contains(e.relatedTarget as Node)) return;
                   if (dragOverDay === dayStr) {
                     setDragOverDay(null);
                   }
                 }}
                 onDrop={async (e) => {
+                  if (readOnly) return;
                   e.preventDefault();
                   setDragOverDay(null);
                   setDraggedOitivaId(null);
@@ -647,16 +662,18 @@ export const CalendarMonthView: React.FC<CalendarMonthViewProps> = ({
 
                   {/* Canto Superior Direito: Quantidade de Oitivas (ex: 05, 01, 00) + Botão de Agendamento Rápido */}
                   <div className="flex items-center gap-1">
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onAddOitivaForDate(dayStr);
-                      }}
-                      className="opacity-0 group-hover:opacity-100 p-1 hover:bg-purple-600 text-white rounded-md transition-all text-[10px] flex items-center cursor-pointer border border-purple-400/50"
-                      title={`Agendar oitiva para ${format(day, 'dd/MM/yyyy')}`}
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                    </button>
+                    {!readOnly && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onAddOitivaForDate(dayStr);
+                        }}
+                        className="opacity-0 group-hover:opacity-100 p-1 hover:bg-purple-600 text-white rounded-md transition-all text-[10px] flex items-center cursor-pointer border border-purple-400/50"
+                        title={`Agendar oitiva para ${format(day, 'dd/MM/yyyy')}`}
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    )}
 
                     <span
                       className={`inline-flex items-center justify-center font-mono font-black text-[10px] sm:text-xs px-2 py-0.5 rounded-md transition-all ${
@@ -735,6 +752,7 @@ export const CalendarMonthView: React.FC<CalendarMonthViewProps> = ({
                   {dayOitivas.map((oitiva) => {
                     const status = oitiva.status || 'Agendada';
                     const firstName = getFirstName(oitiva.personName) || oitiva.personName || 'Depoente';
+                    const creatorName = getCreatorFullName(oitiva);
 
                     // Definir estilo de cor de fundo e borda destacada de alto contraste conforme o status
                     let cardClasses = isDark 
@@ -781,13 +799,15 @@ export const CalendarMonthView: React.FC<CalendarMonthViewProps> = ({
                         key={oitiva.id}
                         oitiva={oitiva}
                         onSelectOitiva={onSelectOitiva}
-                        onQuickStatusChange={onQuickStatusChange}
-                        onToggleIntimationSent={onToggleIntimationSent}
-                        onOpenWhatsApp={onOpenWhatsApp}
+                        onQuickStatusChange={readOnly ? undefined : onQuickStatusChange}
+                        onToggleIntimationSent={readOnly ? undefined : onToggleIntimationSent}
+                        onOpenWhatsApp={readOnly ? undefined : onOpenWhatsApp}
+                        readOnly={readOnly}
                       >
                         <div
-                          draggable={true}
+                          draggable={!readOnly}
                           onDragStart={(e) => {
+                            if (readOnly) return;
                             e.dataTransfer.setData('text/plain', oitiva.id);
                             e.dataTransfer.effectAllowed = 'move';
                             setDraggedOitivaId(oitiva.id);
@@ -800,10 +820,10 @@ export const CalendarMonthView: React.FC<CalendarMonthViewProps> = ({
                             e.stopPropagation();
                             onSelectOitiva(oitiva);
                           }}
-                          className={`p-1.5 sm:p-2 rounded-xl text-left border-2 cursor-grab active:cursor-grabbing transition-all hover:scale-[1.02] shadow-md select-none ${
+                          className={`p-1.5 sm:p-2 rounded-xl text-left border-2 ${readOnly ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'} transition-all hover:scale-[1.02] shadow-md select-none ${
                             isBeingDragged ? 'opacity-40 ring-2 ring-purple-300 scale-95' : ''
                           } ${cardClasses}`}
-                          title="Clique para detalhes ou arraste para outro dia"
+                          title={readOnly ? 'Clique para ver detalhes' : 'Clique para detalhes ou arraste para outro dia'}
                         >
                           {/* Linha Superior: Horário com Grande Destaque Visual + Modalidade + Status Badge */}
                           <div className="flex items-center justify-between gap-1 mb-1">
@@ -843,6 +863,19 @@ export const CalendarMonthView: React.FC<CalendarMonthViewProps> = ({
                               </span>
                             )}
                           </div>
+
+                          {/* Policial que criou a oitiva */}
+                          {creatorName && (
+                            <div
+                              className={`mt-1 pt-1 border-t flex items-start gap-1 text-[9.5px] leading-tight font-bold ${
+                                isDark ? 'border-white/15 text-purple-200/95' : 'border-slate-300/80 text-slate-800'
+                              }`}
+                              title={`Criado por (Policial): ${creatorName}`}
+                            >
+                              <User className={`w-2.5 h-2.5 shrink-0 mt-0.5 ${isDark ? 'text-purple-300' : 'text-purple-700'}`} />
+                              <span className="break-words min-w-0 flex-1">{creatorName}</span>
+                            </div>
+                          )}
                         </div>
                       </OitivaTooltip>
                     );
@@ -850,7 +883,7 @@ export const CalendarMonthView: React.FC<CalendarMonthViewProps> = ({
                 </div>
 
                 {/* Empty day prompt on hover */}
-                {dayOitivas.length === 0 && daySpecialDates.length === 0 && isHovered && isCurrentMonth && (
+                {!readOnly && dayOitivas.length === 0 && daySpecialDates.length === 0 && isHovered && isCurrentMonth && (
                   <div
                     onClick={() => onAddOitivaForDate(dayStr)}
                     className={`text-[10px] font-bold text-center py-1 rounded-lg border-2 border-dashed cursor-pointer transition-colors mt-auto ${

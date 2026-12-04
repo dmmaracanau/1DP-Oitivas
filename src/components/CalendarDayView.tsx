@@ -16,7 +16,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { Oitiva, HearingStatus, CalendarSpecialDate } from '../types/oitiva';
-import { getRoleBadgeClasses, formatDateBR } from '../utils/formatters';
+import { getRoleBadgeClasses, formatDateBR, getCreatorFullName } from '../utils/formatters';
 import { specialDateService } from '../services/specialDateService';
 import { OitivaTooltip } from './OitivaTooltip';
 import { HolidayTooltip } from './HolidayTooltip';
@@ -40,6 +40,8 @@ interface CalendarDayViewProps {
   specialDates?: CalendarSpecialDate[];
   onOpenHolidaysModal?: (dateStr?: string) => void;
   isAdmin?: boolean;
+  isViewer?: boolean;
+  readOnly?: boolean;
 }
 
 export const CalendarDayView: React.FC<CalendarDayViewProps> = ({
@@ -56,7 +58,9 @@ export const CalendarDayView: React.FC<CalendarDayViewProps> = ({
   statusFilter,
   specialDates = [],
   onOpenHolidaysModal,
-  isAdmin = false
+  isAdmin = false,
+  isViewer = false,
+  readOnly = false
 }) => {
   const { isDark } = useTheme();
   const dayStr = format(currentDate, 'yyyy-MM-dd');
@@ -131,6 +135,8 @@ export const CalendarDayView: React.FC<CalendarDayViewProps> = ({
               <p className={`text-xs font-medium ${isDark ? 'text-zinc-300' : 'text-slate-600'}`}>
                 Pauta Diária • {dayOitivas.length} {dayOitivas.length === 1 ? 'oitiva agendada' : 'oitivas agendadas'}
                 {daySpecialDates.length > 0 && ` • ${daySpecialDates.map(x => x.title).join(', ')}`}
+                {isAdmin && ' • Todos os Usuários'}
+                {!isAdmin && isViewer && ' • Todos os Usuários (Somente Leitura)'}
               </p>
             </div>
           </div>
@@ -185,17 +191,19 @@ export const CalendarDayView: React.FC<CalendarDayViewProps> = ({
             >
               <ChevronRight className="w-5 h-5" />
             </button>
-            <button
-              onClick={() => onAddOitivaForDate(dayStr)}
-              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold shadow-md border-2 transition-all cursor-pointer ${
-                isDark 
-                  ? 'bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white shadow-purple-950/60 border-purple-400/70' 
-                  : 'bg-purple-600 hover:bg-purple-700 text-white border-purple-700'
-              }`}
-            >
-              <Plus className="w-4 h-4" />
-              <span>Agendar</span>
-            </button>
+            {!readOnly && (
+              <button
+                onClick={() => onAddOitivaForDate(dayStr)}
+                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold shadow-md border-2 transition-all cursor-pointer ${
+                  isDark 
+                    ? 'bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white shadow-purple-950/60 border-purple-400/70' 
+                    : 'bg-purple-600 hover:bg-purple-700 text-white border-purple-700'
+                }`}
+              >
+                <Plus className="w-4 h-4" />
+                <span>Agendar</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -264,6 +272,7 @@ export const CalendarDayView: React.FC<CalendarDayViewProps> = ({
           {dayOitivas.length > 0 ? (
             dayOitivas.map((oitiva) => {
               const status = oitiva.status || 'Agendada';
+              const creatorName = getCreatorFullName(oitiva);
 
               // Distinct high-contrast card styling based on status
               let cardClasses = isDark 
@@ -310,11 +319,12 @@ export const CalendarDayView: React.FC<CalendarDayViewProps> = ({
                     <SwipeableOitivaCard
                       oitiva={oitiva}
                       onSelectOitiva={onSelectOitiva}
-                      onQuickStatusChange={onQuickStatusChange}
-                      onToggleIntimationSent={onToggleIntimationSent}
-                      onOpenWhatsApp={onOpenWhatsApp}
-                      onDeleteOitiva={onDeleteOitiva}
-                      onRescheduleOitiva={onRescheduleOitiva}
+                      onQuickStatusChange={readOnly ? undefined : onQuickStatusChange}
+                      onToggleIntimationSent={readOnly ? undefined : onToggleIntimationSent}
+                      onOpenWhatsApp={readOnly ? undefined : onOpenWhatsApp}
+                      onDeleteOitiva={readOnly ? undefined : onDeleteOitiva}
+                      onRescheduleOitiva={readOnly ? undefined : onRescheduleOitiva}
+                      readOnly={readOnly}
                     />
                   </div>
 
@@ -323,9 +333,10 @@ export const CalendarDayView: React.FC<CalendarDayViewProps> = ({
                     <OitivaTooltip
                       oitiva={oitiva}
                       onSelectOitiva={onSelectOitiva}
-                      onQuickStatusChange={onQuickStatusChange}
-                      onToggleIntimationSent={onToggleIntimationSent}
-                      onOpenWhatsApp={onOpenWhatsApp}
+                      onQuickStatusChange={readOnly ? undefined : onQuickStatusChange}
+                      onToggleIntimationSent={readOnly ? undefined : onToggleIntimationSent}
+                      onOpenWhatsApp={readOnly ? undefined : onOpenWhatsApp}
+                      readOnly={readOnly}
                     >
                       <div
                         className={`p-4 sm:p-5 rounded-2xl transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 group shadow-lg ${cardClasses}`}
@@ -395,56 +406,71 @@ export const CalendarDayView: React.FC<CalendarDayViewProps> = ({
                                   <span className="truncate max-w-[180px]">{oitiva.officerName}</span>
                                 </span>
                               )}
+                              {creatorName && (
+                                <span
+                                  className={`flex items-center gap-1.5 px-2 py-0.5 rounded-md border ${
+                                    isDark
+                                      ? 'bg-purple-950/70 border-purple-400/50 text-purple-200'
+                                      : 'bg-purple-50 border-purple-300 text-purple-950 font-bold'
+                                  }`}
+                                  title={`Criado por (Policial): ${creatorName}`}
+                                >
+                                  <User className={`w-3.5 h-3.5 shrink-0 ${isDark ? 'text-purple-300' : 'text-purple-700'}`} />
+                                  <span>Criado por: {creatorName}</span>
+                                </span>
+                              )}
                             </div>
                           </div>
                         </div>
 
                         {/* Quick Status Buttons */}
-                        <div className={`flex items-center gap-2 w-full sm:w-auto justify-end border-t sm:border-t-0 pt-3 sm:pt-0 shrink-0 ${
-                          isDark ? 'border-white/10' : 'border-slate-200'
-                        }`}>
-                          {oitiva.status !== 'Realizada' && (
-                            <button
-                              onClick={() => onQuickStatusChange(oitiva.id, 'Realizada')}
-                              className={`px-3 py-1.5 rounded-xl border-2 text-xs font-black flex items-center gap-1.5 transition-all shadow-md cursor-pointer ${
-                                isDark 
-                                  ? 'bg-emerald-700 hover:bg-emerald-600 text-white border-emerald-300' 
-                                  : 'bg-emerald-100 hover:bg-emerald-200 text-emerald-950 border-emerald-400 font-black'
-                              }`}
-                              title="Marcar como Realizada"
-                            >
-                              <CheckCircle2 className="w-3.5 h-3.5" />
-                              <span>Concluir</span>
-                            </button>
-                          )}
-                          {oitiva.status !== 'Não Compareceu' && oitiva.status !== 'Realizada' && (
-                            <button
-                              onClick={() => onQuickStatusChange(oitiva.id, 'Não Compareceu')}
-                              className={`px-3 py-1.5 rounded-xl border-2 text-xs font-black flex items-center gap-1.5 transition-all shadow-md cursor-pointer ${
-                                isDark 
-                                  ? 'bg-orange-700 hover:bg-orange-600 text-white border-orange-300' 
-                                  : 'bg-orange-100 hover:bg-orange-200 text-orange-950 border-orange-400 font-black'
-                              }`}
-                              title="Marcar Ausência"
-                            >
-                              <AlertCircle className="w-3.5 h-3.5" />
-                              <span>Ausente</span>
-                            </button>
-                          )}
-                          {oitiva.status !== 'Cancelada' && oitiva.status === 'Agendada' && (
-                            <button
-                              onClick={() => onQuickStatusChange(oitiva.id, 'Cancelada')}
-                              className={`px-2.5 py-1.5 rounded-xl border-2 text-xs transition-all cursor-pointer ${
-                                isDark 
-                                  ? 'bg-rose-950/80 hover:bg-rose-900 text-rose-300 border-rose-500/70 font-bold' 
-                                  : 'bg-rose-100 hover:bg-rose-200 text-rose-950 border-rose-400 font-black'
-                              }`}
-                              title="Cancelar Oitiva"
-                            >
-                              Cancelar
-                            </button>
-                          )}
-                        </div>
+                        {!readOnly && (
+                          <div className={`flex items-center gap-2 w-full sm:w-auto justify-end border-t sm:border-t-0 pt-3 sm:pt-0 shrink-0 ${
+                            isDark ? 'border-white/10' : 'border-slate-200'
+                          }`}>
+                            {oitiva.status !== 'Realizada' && (
+                              <button
+                                onClick={() => onQuickStatusChange(oitiva.id, 'Realizada')}
+                                className={`px-3 py-1.5 rounded-xl border-2 text-xs font-black flex items-center gap-1.5 transition-all shadow-md cursor-pointer ${
+                                  isDark 
+                                    ? 'bg-emerald-700 hover:bg-emerald-600 text-white border-emerald-300' 
+                                    : 'bg-emerald-100 hover:bg-emerald-200 text-emerald-950 border-emerald-400 font-black'
+                                }`}
+                                title="Marcar como Realizada"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                <span>Concluir</span>
+                              </button>
+                            )}
+                            {oitiva.status !== 'Não Compareceu' && oitiva.status !== 'Realizada' && (
+                              <button
+                                onClick={() => onQuickStatusChange(oitiva.id, 'Não Compareceu')}
+                                className={`px-3 py-1.5 rounded-xl border-2 text-xs font-black flex items-center gap-1.5 transition-all shadow-md cursor-pointer ${
+                                  isDark 
+                                    ? 'bg-orange-700 hover:bg-orange-600 text-white border-orange-300' 
+                                    : 'bg-orange-100 hover:bg-orange-200 text-orange-950 border-orange-400 font-black'
+                                }`}
+                                title="Marcar Ausência"
+                              >
+                                <AlertCircle className="w-3.5 h-3.5" />
+                                <span>Ausente</span>
+                              </button>
+                            )}
+                            {oitiva.status !== 'Cancelada' && oitiva.status === 'Agendada' && (
+                              <button
+                                onClick={() => onQuickStatusChange(oitiva.id, 'Cancelada')}
+                                className={`px-2.5 py-1.5 rounded-xl border-2 text-xs transition-all cursor-pointer ${
+                                  isDark 
+                                    ? 'bg-rose-950/80 hover:bg-rose-900 text-rose-300 border-rose-500/70 font-bold' 
+                                    : 'bg-rose-100 hover:bg-rose-200 text-rose-950 border-rose-400 font-black'
+                                }`}
+                                title="Cancelar Oitiva"
+                              >
+                                Cancelar
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </OitivaTooltip>
                   </div>
@@ -457,16 +483,18 @@ export const CalendarDayView: React.FC<CalendarDayViewProps> = ({
               <p className={`text-sm font-bold ${isDark ? 'text-zinc-200' : 'text-slate-800'}`}>
                 Nenhuma oitiva agendada para este dia.
               </p>
-              <button
-                onClick={() => onAddOitivaForDate(dayStr)}
-                className={`px-4 py-2 rounded-xl text-xs font-bold shadow-md border-2 cursor-pointer ${
-                  isDark 
-                    ? 'bg-purple-600 hover:bg-purple-500 text-white shadow-purple-950/60 border-purple-400/50' 
-                    : 'bg-purple-600 hover:bg-purple-700 text-white border-purple-700'
-                }`}
-              >
-                + Agendar Oitiva para Hoje
-              </button>
+              {!readOnly && (
+                <button
+                  onClick={() => onAddOitivaForDate(dayStr)}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold shadow-md border-2 cursor-pointer ${
+                    isDark 
+                      ? 'bg-purple-600 hover:bg-purple-500 text-white shadow-purple-950/60 border-purple-400/50' 
+                      : 'bg-purple-600 hover:bg-purple-700 text-white border-purple-700'
+                  }`}
+                >
+                  + Agendar Oitiva para Hoje
+                </button>
+              )}
             </div>
           )}
         </div>

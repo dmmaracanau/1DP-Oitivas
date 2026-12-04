@@ -399,6 +399,10 @@ export const authService = {
       displayName: 'Servidor(a)'
     };
 
+    if (current.role === 'viewer' && !current.isAdmin) {
+      throw new Error("Perfil Visualizador (Somente Leitura) não permite alterar dados cadastrais.");
+    }
+
     const updatedProfile: UserProfile = {
       ...current,
       ...profileData,
@@ -486,6 +490,9 @@ export const authService = {
     }
 
     const currentProfile = this.getCurrentUser();
+    if (currentProfile?.role === 'viewer' && !currentProfile.isAdmin) {
+      throw new Error("Perfil Visualizador (Somente Leitura) não permite alterar a senha.");
+    }
     const uid = currentProfile?.uid || auth.currentUser?.uid;
     if (!uid) {
       throw new Error("Usuário não identificado.");
@@ -800,19 +807,26 @@ export const authService = {
   },
 
   // Alias para signup
-  async signup(email: string, pass: string, fullName: string, username?: string, isAdmin = false): Promise<UserProfile> {
-    return this.registerWithEmail(email, pass, fullName, username, isAdmin);
+  async signup(email: string, pass: string, fullName: string, username?: string, roleOrIsAdmin: boolean | 'admin' | 'user' | 'viewer' = false): Promise<UserProfile> {
+    return this.registerWithEmail(email, pass, fullName, username, roleOrIsAdmin);
   },
 
-  // Registrar novo usuário: nome de usuário, nome completo, e-mail, senha e opção de administrador
+  // Registrar novo usuário: nome de usuário, nome completo, e-mail, senha e perfil de acesso
   async registerWithEmail(
     email: string, 
     pass: string, 
     fullName: string, 
     username?: string,
-    isAdmin = false
+    roleOrIsAdmin: boolean | 'admin' | 'user' | 'viewer' = false
   ): Promise<UserProfile> {
-    console.log(`[FirebaseAuth] registerWithEmail: Email="${email}", FullName="${fullName}", Username="${username}", isAdmin=${isAdmin}`);
+    const resolvedRole: 'admin' | 'user' | 'viewer' =
+      roleOrIsAdmin === true || roleOrIsAdmin === 'admin'
+        ? 'admin'
+        : roleOrIsAdmin === 'viewer'
+          ? 'viewer'
+          : 'user';
+    const isAdmin = resolvedRole === 'admin';
+    console.log(`[FirebaseAuth] registerWithEmail: Email="${email}", FullName="${fullName}", Username="${username}", role=${resolvedRole}`);
     if (!email || !pass) {
       throw new Error("E-mail e senha são obrigatórios.");
     }
@@ -898,9 +912,13 @@ export const authService = {
       username: cleanUsername,
       email: cleanEmail,
       displayName: cleanDisplayName,
-      role: isAdmin ? 'admin' : 'user',
+      role: resolvedRole,
       isAdmin: Boolean(isAdmin),
-      cargo: isAdmin ? 'Administrador(a) do Sistema' : 'Inspetor(a) de Polícia',
+      cargo: isAdmin
+        ? 'Administrador(a) do Sistema'
+        : resolvedRole === 'viewer'
+          ? 'Visualizador (Somente Leitura)'
+          : 'Inspetor(a) de Polícia',
       registrationNumber: '',
       institutionalEmail: cleanEmail.includes('delegacia') ? cleanEmail : '',
       unitName: '1ª Delegacia Metropolitana de Maracanaú',
@@ -991,6 +1009,9 @@ export const authService = {
   // Esta ação remove APENAS a conta do próprio usuário, sem afetar nenhum outro usuário cadastrado
   async deleteCurrentUserAccount(uid?: string): Promise<{ success: boolean; message: string }> {
     const currentUser = this.getCurrentUser();
+    if (currentUser?.role === 'viewer' && !currentUser.isAdmin) {
+      throw new Error("Perfil Visualizador (Somente Leitura) não pode excluir a própria conta.");
+    }
     const targetUid = uid || currentUser?.uid || auth.currentUser?.uid;
 
     if (!targetUid) {
@@ -1158,6 +1179,11 @@ export const authService = {
     const cleanEmail = userData.email.trim().toLowerCase();
     const cleanDisplayName = userData.displayName?.trim() || cleanUsername;
     const isAdmin = Boolean(userData.isAdmin || userData.role === 'admin');
+    const targetRole: 'admin' | 'viewer' | 'user' = isAdmin
+      ? 'admin'
+      : userData.role === 'viewer'
+        ? 'viewer'
+        : 'user';
 
     // 1. Verifica duplicidade de username
     const uQuery = query(collection(db, USERS_COLLECTION), where('username', '==', cleanUsername));
@@ -1181,9 +1207,15 @@ export const authService = {
       username: cleanUsername,
       email: cleanEmail,
       displayName: cleanDisplayName,
-      role: isAdmin ? 'admin' : 'user',
+      role: targetRole,
       isAdmin: isAdmin,
-      cargo: userData.cargo?.trim() || (isAdmin ? 'Administrador(a) do Sistema' : 'Inspetor(a) de Polícia'),
+      cargo: userData.cargo?.trim() || (
+        isAdmin
+          ? 'Administrador(a) do Sistema'
+          : targetRole === 'viewer'
+            ? 'Visualizador (Somente Leitura)'
+            : 'Inspetor(a) de Polícia'
+      ),
       registrationNumber: userData.registrationNumber?.trim() || '',
       institutionalEmail: cleanEmail.includes('policia') ? cleanEmail : '',
       unitName: userData.unitName?.trim() || '1ª Delegacia Metropolitana de Maracanaú',
@@ -1222,13 +1254,21 @@ export const authService = {
     }
 
     const existing = snap.data() as UserProfile & { passwordHash?: string };
-    const isAdmin = updates.isAdmin !== undefined ? Boolean(updates.isAdmin) : (updates.role === 'admin' ? true : existing.isAdmin);
+    const resolvedRole = updates.role
+      ? updates.role
+      : (updates.isAdmin === true
+          ? 'admin'
+          : (updates.isAdmin === false && existing.role === 'admin'
+              ? 'user'
+              : (existing.role || (existing.isAdmin ? 'admin' : 'user'))));
+    const isAdmin = resolvedRole === 'admin' || updates.isAdmin === true;
+    const finalRole = isAdmin ? 'admin' : (resolvedRole === 'viewer' ? 'viewer' : 'user');
 
     const merged: UserProfile = {
       ...existing,
       ...updates,
       uid: targetUid,
-      role: isAdmin ? 'admin' : (updates.role || 'user'),
+      role: finalRole,
       isAdmin: isAdmin,
       updatedAt: Date.now()
     };
@@ -1477,7 +1517,9 @@ export const authService = {
       email: options?.customEmail || primaryData.email || secondaryDocsData.find(s => s.data.email)?.data.email || null,
       displayName: options?.customDisplayName || primaryData.displayName || secondaryDocsData.find(s => s.data.displayName)?.data.displayName || 'Servidor Unificado',
       photoURL: primaryData.photoURL || secondaryDocsData.find(s => s.data.photoURL)?.data.photoURL || null,
-      role: mergedIsAdmin ? 'admin' : 'user',
+      role: mergedIsAdmin
+        ? 'admin'
+        : (primaryData.role === 'viewer' && !secondaryDocsData.some(s => s.data.role === 'user') ? 'viewer' : 'user'),
       isAdmin: mergedIsAdmin,
       cargo: options?.customCargo || primaryData.cargo || secondaryDocsData.find(s => s.data.cargo)?.data.cargo || 'Inspetor(a) de Polícia',
       registrationNumber: options?.customRegistration || primaryData.registrationNumber || secondaryDocsData.find(s => s.data.registrationNumber)?.data.registrationNumber || '',

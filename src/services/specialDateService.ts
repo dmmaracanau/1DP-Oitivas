@@ -249,8 +249,19 @@ export function isUserAdmin(user: UserProfile | null): boolean {
   );
 }
 
+export function isUserViewer(user: UserProfile | null): boolean {
+  if (!user || isUserAdmin(user)) return false;
+  return user.role === 'viewer';
+}
+
+export function canViewAllOitivas(user: UserProfile | null): boolean {
+  return isUserAdmin(user) || isUserViewer(user);
+}
+
 export const specialDateService = {
   isUserAdmin,
+  isUserViewer,
+  canViewAllOitivas,
 
   /**
    * Busca todas as datas especiais diretamente do Firestore com fallback ao cache local

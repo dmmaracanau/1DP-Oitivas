@@ -74,6 +74,7 @@ export interface Oitiva {
   createdAt: number;
   updatedAt: number;
   createdBy?: string;
+  createdByUid?: string;
   uid?: string; // ID do usuário autenticado no Firebase Auth
 }
 
@@ -83,7 +84,7 @@ export interface UserProfile {
   email: string | null; // E-mail da conta / Gmail pessoal para login e recuperação
   displayName: string | null; // Nome completo
   photoURL?: string | null; // Foto ou avatar do perfil
-  role?: 'admin' | 'user' | string; // Papel de sistema ('admin' ou 'user')
+  role?: 'admin' | 'viewer' | 'user' | string; // Papel de sistema ('admin', 'viewer' ou 'user')
   isAdmin?: boolean; // Booleano indicando privilégio administrativo
   cargo?: string | null; // Cargo funcional (Ex: Delegado(a), Escrivão(ã), Inspetor(a))
   registrationNumber?: string | null; // Matrícula funcional

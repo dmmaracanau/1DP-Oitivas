@@ -219,7 +219,7 @@ export const WhatsAppShareModal: React.FC<WhatsAppShareModalProps> = ({
   const saveIntimationNumberInBackground = async (num: string) => {
     if (oitiva) {
       try {
-        const currentUid = user?.uid || oitiva.uid || DEFAULT_SHARED_GUEST_UID;
+        const currentUid = oitiva.uid || user?.uid || DEFAULT_SHARED_GUEST_UID;
         await oitivaService.update(
           oitiva.id,
           { intimationNumber: num, intimationAdditionalInfo: additionalInfo.trim() },
@@ -241,7 +241,7 @@ export const WhatsAppShareModal: React.FC<WhatsAppShareModalProps> = ({
     );
     if (oitiva) {
       try {
-        const currentUid = user?.uid || oitiva.uid || DEFAULT_SHARED_GUEST_UID;
+        const currentUid = oitiva.uid || user?.uid || DEFAULT_SHARED_GUEST_UID;
         await oitivaService.update(oitiva.id, { intimationAdditionalInfo: newInfo }, currentUid);
       } catch (err) {
         console.warn('Erro ao salvar informações adicionais:', err);

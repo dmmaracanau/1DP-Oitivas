@@ -29,7 +29,8 @@ import { Oitiva, HearingStatus, UserProfile } from '../types/oitiva';
 import { 
   getStatusBadgeClasses, 
   getRoleBadgeClasses, 
-  formatDateBR 
+  formatDateBR,
+  getCreatorFullName
 } from '../utils/formatters';
 import { oitivaService } from '../services/oitivaService';
 import { ConfirmModal } from './ConfirmModal';
@@ -56,6 +57,7 @@ interface OitivaDetailModalProps {
   onSyncCalendar?: (oitiva: Oitiva) => void;
   onSendGmail?: (oitiva: Oitiva) => void;
   onSaveDrive?: (oitiva: Oitiva) => void;
+  readOnly?: boolean;
 }
 
 export const OitivaDetailModal: React.FC<OitivaDetailModalProps> = ({
@@ -75,7 +77,8 @@ export const OitivaDetailModal: React.FC<OitivaDetailModalProps> = ({
   onOpenWhatsApp,
   onSyncCalendar,
   onSendGmail,
-  onSaveDrive
+  onSaveDrive,
+  readOnly = false
 }) => {
   const { isDark } = useTheme();
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -98,6 +101,7 @@ export const OitivaDetailModal: React.FC<OitivaDetailModalProps> = ({
   if (!isOpen || !oitiva) return null;
 
   const statuses: HearingStatus[] = ['Agendada', 'Realizada', 'Remarcada', 'Não Compareceu', 'Cancelada'];
+  const creatorFullName = getCreatorFullName(oitiva);
 
   // Histórico isolado e exclusivo DESTA oitiva específica
   const oitivaHistoryItems = Array.isArray(oitiva.history) ? oitiva.history : [];
@@ -112,7 +116,7 @@ export const OitivaDetailModal: React.FC<OitivaDetailModalProps> = ({
   );
 
   const handleConfirmDelete = async () => {
-    if (!oitiva) return;
+    if (!oitiva || readOnly) return;
     setIsDeleting(true);
     try {
       await onDelete(oitiva.id);
@@ -124,7 +128,7 @@ export const OitivaDetailModal: React.FC<OitivaDetailModalProps> = ({
   };
 
   const handleConfirmClearHistory = async () => {
-    if (!oitiva) return;
+    if (!oitiva || readOnly) return;
     setIsClearingHistory(true);
     try {
       if (onClearOitivaHistory) {
@@ -143,6 +147,7 @@ export const OitivaDetailModal: React.FC<OitivaDetailModalProps> = ({
   };
 
   const handleStartReschedule = () => {
+    if (readOnly) return;
     setNewDate(oitiva.date || '');
     setNewTime(oitiva.time || '10:00');
     setRescheduleReason('Não compareceu na data anterior');
@@ -152,7 +157,7 @@ export const OitivaDetailModal: React.FC<OitivaDetailModalProps> = ({
 
   const handleConfirmReschedule = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newDate || !oitiva) return;
+    if (readOnly || !newDate || !oitiva) return;
 
     const finalReason = rescheduleReason === 'Outro' 
       ? (customReason.trim() || 'Remarcação avulsa')
@@ -200,6 +205,11 @@ export const OitivaDetailModal: React.FC<OitivaDetailModalProps> = ({
                       {oitivaHistoryItems.length} {oitivaHistoryItems.length === 1 ? 'Alteração Registrada' : 'Alterações Registradas'}
                     </span>
                   )}
+                  {readOnly && (
+                    <span className={`text-[9px] font-black px-2 py-0.5 rounded-full border ${isDark ? 'bg-sky-950 text-sky-200 border-sky-400' : 'bg-sky-100 text-sky-950 border-sky-400'}`}>
+                      SOMENTE LEITURA
+                    </span>
+                  )}
                 </div>
                 <h2 className={`text-sm sm:text-base font-bold tracking-tight mt-0.5 truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>
                   {oitiva.personName}
@@ -209,28 +219,32 @@ export const OitivaDetailModal: React.FC<OitivaDetailModalProps> = ({
 
             {/* Ações do Header: Editar, Excluir e Fechar */}
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-              <button
-                id="btn-edit-oitiva-header"
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onEdit(oitiva);
-                }}
-                className={`flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 ${isDark ? 'bg-purple-950 hover:bg-purple-900 text-purple-200 hover:text-white border-purple-500/70' : 'bg-purple-100 hover:bg-purple-200 text-purple-950 border-purple-400'} border-2 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-sm`}
-              >
-                <Edit3 className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Editar Oitiva</span>
-              </button>
+              {!readOnly && (
+                <>
+                  <button
+                    id="btn-edit-oitiva-header"
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onEdit(oitiva);
+                    }}
+                    className={`flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 ${isDark ? 'bg-purple-950 hover:bg-purple-900 text-purple-200 hover:text-white border-purple-500/70' : 'bg-purple-100 hover:bg-purple-200 text-purple-950 border-purple-400'} border-2 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-sm`}
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Editar Oitiva</span>
+                  </button>
 
-              <button
-                id="btn-delete-oitiva-header"
-                type="button"
-                onClick={() => setShowDeleteConfirm(true)}
-                className={`p-1.5 sm:p-2 ${isDark ? 'bg-rose-950/70 hover:bg-rose-600 text-rose-300 hover:text-white border-rose-600/70 hover:border-rose-400' : 'bg-rose-100 hover:bg-rose-200 text-rose-950 border-rose-400'} border-2 rounded-xl transition-all cursor-pointer shadow-sm`}
-                title="Excluir Oitiva"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
+                  <button
+                    id="btn-delete-oitiva-header"
+                    type="button"
+                    onClick={() => setShowDeleteConfirm(true)}
+                    className={`p-1.5 sm:p-2 ${isDark ? 'bg-rose-950/70 hover:bg-rose-600 text-rose-300 hover:text-white border-rose-600/70 hover:border-rose-400' : 'bg-rose-100 hover:bg-rose-200 text-rose-950 border-rose-400'} border-2 rounded-xl transition-all cursor-pointer shadow-sm`}
+                    title="Excluir Oitiva"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </>
+              )}
 
               <button
                 id="btn-close-detail-modal"
@@ -245,7 +259,7 @@ export const OitivaDetailModal: React.FC<OitivaDetailModalProps> = ({
           </div>
 
           {/* Sub-painel: Modal/Formulário de Remarcação Rápida */}
-          {isRescheduling && (
+          {!readOnly && isRescheduling && (
             <div className={`${isDark ? 'bg-[#1c1232] border-amber-500/60' : 'bg-amber-50 border-amber-300'} border-b-2 p-4 sm:p-5 shrink-0 animate-in fade-in slide-in-from-top-2`}>
               <form onSubmit={handleConfirmReschedule} className="max-w-3xl mx-auto space-y-3">
                 <div className="flex items-center justify-between">
@@ -391,105 +405,137 @@ export const OitivaDetailModal: React.FC<OitivaDetailModalProps> = ({
                 </div>
 
                 {/* Toque Rápido para Mudar Status */}
-                <div>
-                  <span className={`text-[10px] font-bold uppercase block mb-1.5 ${isDark ? 'text-purple-300/80' : 'text-slate-700'}`}>
-                    Alterar Status (Toque Rápido):
-                  </span>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-                    {statuses.map((st) => {
-                      const isActive = oitiva.status === st;
-                      return (
-                        <button
-                          key={st}
-                          type="button"
-                          onClick={() => {
-                            hapticStatusChange();
-                            onStatusChange(oitiva.id, st);
-                          }}
-                          className={`min-h-[38px] px-2.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 text-center ${
-                            isActive
-                              ? `${getStatusBadgeClasses(st)} shadow-md ring-2 ring-purple-300 font-black scale-[1.02]`
-                              : isDark 
-                                ? 'bg-[#120d20] border-purple-900/50 text-zinc-400 hover:text-zinc-200'
-                                : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-100 shadow-sm'
-                          }`}
-                        >
-                          {isActive && <Check className="w-3.5 h-3.5 shrink-0" />}
-                          <span className="truncate">{st}</span>
-                        </button>
-                      );
-                    })}
+                {!readOnly && (
+                  <div>
+                    <span className={`text-[10px] font-bold uppercase block mb-1.5 ${isDark ? 'text-purple-300/80' : 'text-slate-700'}`}>
+                      Alterar Status (Toque Rápido):
+                    </span>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                      {statuses.map((st) => {
+                        const isActive = oitiva.status === st;
+                        return (
+                          <button
+                            key={st}
+                            type="button"
+                            onClick={() => {
+                              hapticStatusChange();
+                              onStatusChange(oitiva.id, st);
+                            }}
+                            className={`min-h-[38px] px-2.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 text-center ${
+                              isActive
+                                ? `${getStatusBadgeClasses(st)} shadow-md ring-2 ring-purple-300 font-black scale-[1.02]`
+                                : isDark 
+                                  ? 'bg-[#120d20] border-purple-900/50 text-zinc-400 hover:text-zinc-200'
+                                  : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-100 shadow-sm'
+                            }`}
+                          >
+                            {isActive && <Check className="w-3.5 h-3.5 shrink-0" />}
+                            <span className="truncate">{st}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
+                )}
 
                 {/* PAINEL INTIMAÇÃO & REMARCAÇÃO (2 CARDS LADO A LADO) */}
-                <div className={`grid grid-cols-2 gap-2 pt-1 border-t ${isDark ? 'border-purple-800/30' : 'border-purple-200'}`}>
+                <div className={`grid ${readOnly ? 'grid-cols-1' : 'grid-cols-2'} gap-2 pt-1 border-t ${isDark ? 'border-purple-800/30' : 'border-purple-200'}`}>
                   {/* Status da Intimação */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      hapticToggle();
-                      if (onToggleIntimationSent) {
-                        onToggleIntimationSent(oitiva.id, !oitiva.intimationSent);
-                      }
-                    }}
-                    className={`p-2.5 rounded-xl border-2 flex flex-col justify-between transition-all duration-200 cursor-pointer text-left shadow-md active:scale-95 min-h-[68px] ${
-                      oitiva.intimationSent
-                        ? isDark 
-                          ? 'bg-gradient-to-br from-emerald-950/90 to-teal-950/90 border-emerald-400/90 text-emerald-200 shadow-emerald-950/60'
-                          : 'bg-emerald-50 border-emerald-400 text-emerald-950 shadow-emerald-200/50'
-                        : isDark
-                          ? 'bg-gradient-to-br from-amber-950/70 to-orange-950/70 border-amber-500/70 text-amber-200 shadow-amber-950/40'
-                          : 'bg-amber-50 border-amber-400 text-amber-950 shadow-amber-200/50'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between w-full">
-                      <span className={`text-[9px] uppercase font-black tracking-wider ${isDark ? 'text-zinc-300' : 'text-slate-600'}`}>
-                        Intimação
-                      </span>
+                  {readOnly ? (
+                    <div
+                      className={`p-2.5 rounded-xl border-2 flex items-center justify-between shadow-md ${
+                        oitiva.intimationSent
+                          ? isDark 
+                            ? 'bg-gradient-to-br from-emerald-950/90 to-teal-950/90 border-emerald-400/90 text-emerald-200 shadow-emerald-950/60'
+                            : 'bg-emerald-50 border-emerald-400 text-emerald-950 shadow-emerald-200/50'
+                          : isDark
+                            ? 'bg-gradient-to-br from-amber-950/70 to-orange-950/70 border-amber-500/70 text-amber-200 shadow-amber-950/40'
+                            : 'bg-amber-50 border-amber-400 text-amber-950 shadow-amber-200/50'
+                      }`}
+                    >
+                      <div>
+                        <span className={`text-[9px] uppercase font-black tracking-wider block ${isDark ? 'text-zinc-300' : 'text-slate-600'}`}>
+                          Status da Intimação
+                        </span>
+                        <span className={`text-xs font-black block leading-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                          {oitiva.intimationSent ? 'Enviada / Emitida' : 'Pendente'}
+                        </span>
+                      </div>
                       {oitiva.intimationSent ? (
-                        <CheckCircle2 className={`w-4 h-4 shrink-0 ${isDark ? 'text-emerald-300' : 'text-emerald-700'}`} />
+                        <CheckCircle2 className={`w-5 h-5 shrink-0 ${isDark ? 'text-emerald-300' : 'text-emerald-700'}`} />
                       ) : (
-                        <AlertCircle className={`w-4 h-4 shrink-0 ${isDark ? 'text-amber-300' : 'text-amber-700'}`} />
+                        <AlertCircle className={`w-5 h-5 shrink-0 ${isDark ? 'text-amber-300' : 'text-amber-700'}`} />
                       )}
                     </div>
-                    <div className="mt-1">
-                      <span className={`text-xs font-black block leading-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                        {oitiva.intimationSent ? 'Enviada' : 'Pendente'}
-                      </span>
-                      <span className={`text-[9px] block ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>Toque p/ alternar</span>
-                    </div>
-                  </button>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          hapticToggle();
+                          if (onToggleIntimationSent) {
+                            onToggleIntimationSent(oitiva.id, !oitiva.intimationSent);
+                          }
+                        }}
+                        className={`p-2.5 rounded-xl border-2 flex flex-col justify-between transition-all duration-200 cursor-pointer text-left shadow-md active:scale-95 min-h-[68px] ${
+                          oitiva.intimationSent
+                            ? isDark 
+                              ? 'bg-gradient-to-br from-emerald-950/90 to-teal-950/90 border-emerald-400/90 text-emerald-200 shadow-emerald-950/60'
+                              : 'bg-emerald-50 border-emerald-400 text-emerald-950 shadow-emerald-200/50'
+                            : isDark
+                              ? 'bg-gradient-to-br from-amber-950/70 to-orange-950/70 border-amber-500/70 text-amber-200 shadow-amber-950/40'
+                              : 'bg-amber-50 border-amber-400 text-amber-950 shadow-amber-200/50'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between w-full">
+                          <span className={`text-[9px] uppercase font-black tracking-wider ${isDark ? 'text-zinc-300' : 'text-slate-600'}`}>
+                            Intimação
+                          </span>
+                          {oitiva.intimationSent ? (
+                            <CheckCircle2 className={`w-4 h-4 shrink-0 ${isDark ? 'text-emerald-300' : 'text-emerald-700'}`} />
+                          ) : (
+                            <AlertCircle className={`w-4 h-4 shrink-0 ${isDark ? 'text-amber-300' : 'text-amber-700'}`} />
+                          )}
+                        </div>
+                        <div className="mt-1">
+                          <span className={`text-xs font-black block leading-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                            {oitiva.intimationSent ? 'Enviada' : 'Pendente'}
+                          </span>
+                          <span className={`text-[9px] block ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>Toque p/ alternar</span>
+                        </div>
+                      </button>
 
-                  {/* Remarcar Oitiva */}
-                  <button
-                    type="button"
-                    onClick={handleStartReschedule}
-                    className={`p-2.5 rounded-xl border-2 flex flex-col justify-between transition-all duration-200 cursor-pointer text-left shadow-md active:scale-95 min-h-[68px] ${
-                      isDark 
-                        ? 'border-amber-400/90 bg-gradient-to-br from-amber-950 via-amber-900 to-amber-950 text-amber-200 shadow-amber-950/60'
-                        : 'border-amber-400 bg-amber-50 text-amber-950 shadow-amber-200/50'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between w-full">
-                      <span className={`text-[9px] uppercase font-black tracking-wider ${isDark ? 'text-amber-300' : 'text-amber-900'}`}>
-                        Pauta
-                      </span>
-                      <RotateCcw className={`w-4 h-4 shrink-0 ${isDark ? 'text-amber-300' : 'text-amber-700'}`} />
-                    </div>
-                    <div className="mt-1">
-                      <span className={`text-xs font-black block leading-tight ${isDark ? 'text-white' : 'text-amber-950'}`}>
-                        Remarcar
-                      </span>
-                      <span className={`text-[9px] block ${isDark ? 'text-amber-300/80' : 'text-amber-800'}`}>Nova data/hora</span>
-                    </div>
-                  </button>
+                      {/* Remarcar Oitiva */}
+                      <button
+                        type="button"
+                        onClick={handleStartReschedule}
+                        className={`p-2.5 rounded-xl border-2 flex flex-col justify-between transition-all duration-200 cursor-pointer text-left shadow-md active:scale-95 min-h-[68px] ${
+                          isDark 
+                            ? 'border-amber-400/90 bg-gradient-to-br from-amber-950 via-amber-900 to-amber-950 text-amber-200 shadow-amber-950/60'
+                            : 'border-amber-400 bg-amber-50 text-amber-950 shadow-amber-200/50'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between w-full">
+                          <span className={`text-[9px] uppercase font-black tracking-wider ${isDark ? 'text-amber-300' : 'text-amber-900'}`}>
+                            Pauta
+                          </span>
+                          <RotateCcw className={`w-4 h-4 shrink-0 ${isDark ? 'text-amber-300' : 'text-amber-700'}`} />
+                        </div>
+                        <div className="mt-1">
+                          <span className={`text-xs font-black block leading-tight ${isDark ? 'text-white' : 'text-amber-950'}`}>
+                            Remarcar
+                          </span>
+                          <span className={`text-[9px] block ${isDark ? 'text-amber-300/80' : 'text-amber-800'}`}>Nova data/hora</span>
+                        </div>
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
 
               {/* BLOCO 2 (MOBILE): AÇÕES PRINCIPAIS & DOCUMENTOS */}
               <div className="space-y-2">
-                {onOpenWhatsApp && (
+                {!readOnly && onOpenWhatsApp && (
                   <button
                     type="button"
                     onClick={() => onOpenWhatsApp(oitiva)}
@@ -629,7 +675,7 @@ export const OitivaDetailModal: React.FC<OitivaDetailModalProps> = ({
                         <Phone className="w-3.5 h-3.5" />
                         <span>{oitiva.phone || 'Não informado'}</span>
                       </div>
-                      {oitiva.phone && onOpenWhatsApp && (
+                      {!readOnly && oitiva.phone && onOpenWhatsApp && (
                         <button
                           type="button"
                           onClick={() => onOpenWhatsApp(oitiva)}
@@ -669,6 +715,19 @@ export const OitivaDetailModal: React.FC<OitivaDetailModalProps> = ({
               {/* BLOCO 5 (MOBILE): EQUIPE POLICIAL RESPONSÁVEL */}
               <div className={`${isDark ? 'bg-[#161026] border-purple-800/40' : 'bg-slate-50 border-slate-200'} border p-3 rounded-2xl space-y-1.5 text-xs shadow-md`}>
                 <span className={`text-[10px] font-bold uppercase tracking-wider block ${isDark ? 'text-purple-300' : 'text-purple-950'}`}>Equipe Policial</span>
+                <div className={`flex items-start gap-1.5 p-2 rounded-xl border ${
+                  isDark ? 'bg-purple-950/50 border-purple-500/40 text-purple-100' : 'bg-purple-50 border-purple-200 text-slate-900'
+                }`}>
+                  <User className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${isDark ? 'text-purple-300' : 'text-purple-700'}`} />
+                  <div className="min-w-0">
+                    <span className={`text-[10px] block font-bold uppercase tracking-wider ${isDark ? 'text-purple-300' : 'text-purple-900'}`}>
+                      Criado por (Policial):
+                    </span>
+                    <strong className={`text-xs break-words ${isDark ? 'text-white' : 'text-slate-950'}`}>
+                      {creatorFullName || 'Não informado'}
+                    </strong>
+                  </div>
+                </div>
                 {oitiva.officerName && (
                   <div className={`flex items-center gap-1.5 ${isDark ? 'text-zinc-200' : 'text-slate-800'}`}>
                     <ShieldCheck className="w-3.5 h-3.5 text-amber-500 shrink-0" />
@@ -707,7 +766,7 @@ export const OitivaDetailModal: React.FC<OitivaDetailModalProps> = ({
                   </button>
 
                   {/* Botão de lixeira isolado: apenas ícone para limpar histórico */}
-                  {oitivaHistoryItems.length > 0 && (
+                  {!readOnly && oitivaHistoryItems.length > 0 && (
                     <div className="flex items-center shrink-0 pl-2">
                       <button
                         id="btn-clear-oitiva-history-mobile"
@@ -768,49 +827,51 @@ export const OitivaDetailModal: React.FC<OitivaDetailModalProps> = ({
               </div>
 
               {/* BLOCO 7 (MOBILE): GOOGLE WORKSPACE */}
-              <div className={`${isDark ? 'bg-[#171326] border-purple-900/30' : 'bg-slate-50 border-slate-200'} p-3 rounded-2xl border space-y-2 shadow-md`}>
-                <span className={`text-[10px] font-bold block uppercase tracking-wider ${isDark ? 'text-zinc-400' : 'text-slate-700'}`}>Google Workspace:</span>
-                <div className="grid grid-cols-3 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => onSyncCalendar && onSyncCalendar(oitiva)}
-                    className={`p-2 rounded-xl text-[11px] font-bold flex flex-col items-center gap-1.5 text-center active:scale-95 border ${
-                      isDark 
-                        ? 'bg-[#120d22] hover:bg-purple-900/40 text-purple-200 border-purple-500/30' 
-                        : 'bg-purple-50 hover:bg-purple-100 text-purple-950 border-purple-300 shadow-sm'
-                    }`}
-                  >
-                    <CalendarIcon className={`w-4 h-4 ${isDark ? 'text-purple-400' : 'text-purple-700'}`} />
-                    <span>Calendar</span>
-                  </button>
+              {!readOnly && (
+                <div className={`${isDark ? 'bg-[#171326] border-purple-900/30' : 'bg-slate-50 border-slate-200'} p-3 rounded-2xl border space-y-2 shadow-md`}>
+                  <span className={`text-[10px] font-bold block uppercase tracking-wider ${isDark ? 'text-zinc-400' : 'text-slate-700'}`}>Google Workspace:</span>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onSyncCalendar && onSyncCalendar(oitiva)}
+                      className={`p-2 rounded-xl text-[11px] font-bold flex flex-col items-center gap-1.5 text-center active:scale-95 border ${
+                        isDark 
+                          ? 'bg-[#120d22] hover:bg-purple-900/40 text-purple-200 border-purple-500/30' 
+                          : 'bg-purple-50 hover:bg-purple-100 text-purple-950 border-purple-300 shadow-sm'
+                      }`}
+                    >
+                      <CalendarIcon className={`w-4 h-4 ${isDark ? 'text-purple-400' : 'text-purple-700'}`} />
+                      <span>Calendar</span>
+                    </button>
 
-                  <button
-                    type="button"
-                    onClick={() => onSendGmail && onSendGmail(oitiva)}
-                    className={`p-2 rounded-xl text-[11px] font-bold flex flex-col items-center gap-1.5 text-center active:scale-95 border ${
-                      isDark 
-                        ? 'bg-[#120d22] hover:bg-rose-950/40 text-rose-200 border-rose-500/30' 
-                        : 'bg-rose-50 hover:bg-rose-100 text-rose-950 border-rose-300 shadow-sm'
-                    }`}
-                  >
-                    <Mail className={`w-4 h-4 ${isDark ? 'text-rose-400' : 'text-rose-700'}`} />
-                    <span>Gmail</span>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => onSendGmail && onSendGmail(oitiva)}
+                      className={`p-2 rounded-xl text-[11px] font-bold flex flex-col items-center gap-1.5 text-center active:scale-95 border ${
+                        isDark 
+                          ? 'bg-[#120d22] hover:bg-rose-950/40 text-rose-200 border-rose-500/30' 
+                          : 'bg-rose-50 hover:bg-rose-100 text-rose-950 border-rose-300 shadow-sm'
+                      }`}
+                    >
+                      <Mail className={`w-4 h-4 ${isDark ? 'text-rose-400' : 'text-rose-700'}`} />
+                      <span>Gmail</span>
+                    </button>
 
-                  <button
-                    type="button"
-                    onClick={() => onSaveDrive && onSaveDrive(oitiva)}
-                    className={`p-2 rounded-xl text-[11px] font-bold flex flex-col items-center gap-1.5 text-center active:scale-95 border ${
-                      isDark 
-                        ? 'bg-[#120d22] hover:bg-amber-950/40 text-amber-200 border-amber-500/30' 
-                        : 'bg-amber-50 hover:bg-amber-100 text-amber-950 border-amber-300 shadow-sm'
-                    }`}
-                  >
-                    <HardDrive className={`w-4 h-4 ${isDark ? 'text-amber-400' : 'text-amber-700'}`} />
-                    <span>Drive</span>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => onSaveDrive && onSaveDrive(oitiva)}
+                      className={`p-2 rounded-xl text-[11px] font-bold flex flex-col items-center gap-1.5 text-center active:scale-95 border ${
+                        isDark 
+                          ? 'bg-[#120d22] hover:bg-amber-950/40 text-amber-200 border-amber-500/30' 
+                          : 'bg-amber-50 hover:bg-amber-100 text-amber-950 border-amber-300 shadow-sm'
+                      }`}
+                    >
+                      <HardDrive className={`w-4 h-4 ${isDark ? 'text-amber-400' : 'text-amber-700'}`} />
+                      <span>Drive</span>
+                    </button>
+                  </div>
                 </div>
-              </div>
+              )}
 
             </div>
 
@@ -876,8 +937,21 @@ export const OitivaDetailModal: React.FC<OitivaDetailModalProps> = ({
                 </div>
 
                 {/* Responsáveis Policiais */}
-                <div className={`${isDark ? 'bg-[#1a142e] border-purple-900/40' : 'bg-slate-50 border-slate-200 text-slate-900'} border p-3 rounded-2xl space-y-1.5 text-xs shadow-sm`}>
+                <div className={`${isDark ? 'bg-[#1a142e] border-purple-900/40' : 'bg-slate-50 border-slate-200 text-slate-900'} border p-3 rounded-2xl space-y-2 text-xs shadow-sm`}>
                   <span className={`text-[10px] font-bold block ${isDark ? 'text-purple-300' : 'text-purple-950'}`}>Equipe Responsável</span>
+                  <div className={`flex items-start gap-2 p-2 rounded-xl border ${
+                    isDark ? 'bg-purple-950/50 border-purple-500/40 text-purple-100' : 'bg-purple-50 border-purple-200 text-slate-900'
+                  }`}>
+                    <User className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${isDark ? 'text-purple-300' : 'text-purple-700'}`} />
+                    <div className="min-w-0">
+                      <span className={`text-[10px] block font-bold uppercase tracking-wider ${isDark ? 'text-purple-300' : 'text-purple-900'}`}>
+                        Criado por (Policial):
+                      </span>
+                      <strong className={`text-xs break-words ${isDark ? 'text-white' : 'text-slate-950'}`}>
+                        {creatorFullName || 'Não informado'}
+                      </strong>
+                    </div>
+                  </div>
                   {oitiva.officerName && (
                     <div className={`flex items-center gap-1.5 ${isDark ? 'text-zinc-200' : 'text-slate-800'}`}>
                       <ShieldCheck className="w-3.5 h-3.5 text-amber-500 shrink-0" />
@@ -982,7 +1056,7 @@ export const OitivaDetailModal: React.FC<OitivaDetailModalProps> = ({
                       </button>
 
                       {/* Botão de lixeira isolado: apenas ícone para limpar histórico */}
-                      {oitivaHistoryItems.length > 0 && (
+                      {!readOnly && oitivaHistoryItems.length > 0 && (
                         <div className="flex items-center shrink-0 pl-2">
                           <button
                             id="btn-clear-oitiva-history"
@@ -1055,34 +1129,46 @@ export const OitivaDetailModal: React.FC<OitivaDetailModalProps> = ({
                     </h3>
                   </div>
 
-                  {/* Alterar Status */}
-                  <div className={`${isDark ? 'bg-[#171326] border-purple-900/30' : 'bg-slate-50 border-slate-200 text-slate-900'} p-3 rounded-2xl border shadow-sm`}>
-                    <p className={`text-[10px] font-semibold mb-2 ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>Alterar Status da Oitiva:</p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {statuses.map((st) => {
-                        const isActive = oitiva.status === st;
-                        return (
-                          <button
-                            key={st}
-                            onClick={() => {
-                              hapticStatusChange();
-                              onStatusChange(oitiva.id, st);
-                            }}
-                            className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer flex items-center gap-1 active:scale-95 ${
-                              isActive
-                                ? `${getStatusBadgeClasses(st)} shadow-sm`
-                                : isDark
-                                  ? 'bg-[#100d1c] border-purple-900/30 text-zinc-400 hover:text-zinc-200'
-                                  : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-100 shadow-sm'
-                            }`}
-                          >
-                            {isActive && <Check className="w-3 h-3" />}
-                            <span>{st}</span>
-                          </button>
-                        );
-                      })}
+                  {/* Status Atual / Alterar Status */}
+                  {readOnly ? (
+                    <div className={`${isDark ? 'bg-[#171326] border-purple-900/30' : 'bg-slate-50 border-slate-200 text-slate-900'} p-3 rounded-2xl border shadow-sm flex items-center justify-between`}>
+                      <div>
+                        <p className={`text-[10px] font-semibold uppercase tracking-wider ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>Status da Oitiva:</p>
+                        <p className={`text-xs font-black mt-0.5 ${isDark ? 'text-white' : 'text-slate-900'}`}>{oitiva.status}</p>
+                      </div>
+                      <span className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border ${getStatusBadgeClasses(oitiva.status)}`}>
+                        {oitiva.status}
+                      </span>
                     </div>
-                  </div>
+                  ) : (
+                    <div className={`${isDark ? 'bg-[#171326] border-purple-900/30' : 'bg-slate-50 border-slate-200 text-slate-900'} p-3 rounded-2xl border shadow-sm`}>
+                      <p className={`text-[10px] font-semibold mb-2 ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>Alterar Status da Oitiva:</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {statuses.map((st) => {
+                          const isActive = oitiva.status === st;
+                          return (
+                            <button
+                              key={st}
+                              onClick={() => {
+                                hapticStatusChange();
+                                onStatusChange(oitiva.id, st);
+                              }}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer flex items-center gap-1 active:scale-95 ${
+                                isActive
+                                  ? `${getStatusBadgeClasses(st)} shadow-sm`
+                                  : isDark
+                                    ? 'bg-[#100d1c] border-purple-900/30 text-zinc-400 hover:text-zinc-200'
+                                    : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-100 shadow-sm'
+                              }`}
+                            >
+                              {isActive && <Check className="w-3 h-3" />}
+                              <span>{st}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
 
                   {/* Botões Principais: WhatsApp, Mandado e Termo de Ausência */}
                   <div className="space-y-2">
@@ -1101,7 +1187,7 @@ export const OitivaDetailModal: React.FC<OitivaDetailModalProps> = ({
                       <span>Gerar Termo de Não Comparecimento (PDF)</span>
                     </button>
 
-                    {onOpenWhatsApp && (
+                    {!readOnly && onOpenWhatsApp && (
                       <button
                         type="button"
                         onClick={() => onOpenWhatsApp(oitiva)}
@@ -1133,149 +1219,200 @@ export const OitivaDetailModal: React.FC<OitivaDetailModalProps> = ({
                   </div>
 
                   {/* Google Workspace */}
-                  <div className={`${isDark ? 'bg-[#171326] border-purple-900/30' : 'bg-slate-50 border-slate-200 text-slate-900'} p-3 rounded-2xl border space-y-2 shadow-sm`}>
-                    <span className={`text-[10px] font-bold block ${isDark ? 'text-zinc-400' : 'text-slate-700'}`}>Sincronização Google Workspace:</span>
-                    <div className="grid grid-cols-3 gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => onSyncCalendar && onSyncCalendar(oitiva)}
-                        className={`p-2 rounded-xl text-[11px] font-bold transition-all flex flex-col items-center gap-1.5 text-center cursor-pointer border ${
-                          isDark 
-                            ? 'bg-[#120d22] hover:bg-purple-900/40 text-purple-200 border-purple-500/30 hover:border-purple-400' 
-                            : 'bg-purple-50 hover:bg-purple-100 text-purple-950 border-purple-300 shadow-sm'
-                        }`}
-                        title="Google Calendar"
-                      >
-                        <CalendarIcon className={`w-4 h-4 ${isDark ? 'text-purple-400' : 'text-purple-700'}`} />
-                        <span>Calendar</span>
-                      </button>
+                  {!readOnly && (
+                    <div className={`${isDark ? 'bg-[#171326] border-purple-900/30' : 'bg-slate-50 border-slate-200 text-slate-900'} p-3 rounded-2xl border space-y-2 shadow-sm`}>
+                      <span className={`text-[10px] font-bold block ${isDark ? 'text-zinc-400' : 'text-slate-700'}`}>Sincronização Google Workspace:</span>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => onSyncCalendar && onSyncCalendar(oitiva)}
+                          className={`p-2 rounded-xl text-[11px] font-bold transition-all flex flex-col items-center gap-1.5 text-center cursor-pointer border ${
+                            isDark 
+                              ? 'bg-[#120d22] hover:bg-purple-900/40 text-purple-200 border-purple-500/30 hover:border-purple-400' 
+                              : 'bg-purple-50 hover:bg-purple-100 text-purple-950 border-purple-300 shadow-sm'
+                          }`}
+                          title="Google Calendar"
+                        >
+                          <CalendarIcon className={`w-4 h-4 ${isDark ? 'text-purple-400' : 'text-purple-700'}`} />
+                          <span>Calendar</span>
+                        </button>
 
-                      <button
-                        type="button"
-                        onClick={() => onSendGmail && onSendGmail(oitiva)}
-                        className={`p-2 rounded-xl text-[11px] font-bold transition-all flex flex-col items-center gap-1.5 text-center cursor-pointer border ${
-                          isDark 
-                            ? 'bg-[#120d22] hover:bg-rose-950/40 text-rose-200 border-rose-500/30 hover:border-rose-400' 
-                            : 'bg-rose-50 hover:bg-rose-100 text-rose-950 border-rose-300 shadow-sm'
-                        }`}
-                        title="Gmail"
-                      >
-                        <Mail className={`w-4 h-4 ${isDark ? 'text-rose-400' : 'text-rose-700'}`} />
-                        <span>Gmail</span>
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => onSendGmail && onSendGmail(oitiva)}
+                          className={`p-2 rounded-xl text-[11px] font-bold transition-all flex flex-col items-center gap-1.5 text-center cursor-pointer border ${
+                            isDark 
+                              ? 'bg-[#120d22] hover:bg-rose-950/40 text-rose-200 border-rose-500/30 hover:border-rose-400' 
+                              : 'bg-rose-50 hover:bg-rose-100 text-rose-950 border-rose-300 shadow-sm'
+                          }`}
+                          title="Gmail"
+                        >
+                          <Mail className={`w-4 h-4 ${isDark ? 'text-rose-400' : 'text-rose-700'}`} />
+                          <span>Gmail</span>
+                        </button>
 
-                      <button
-                        type="button"
-                        onClick={() => onSaveDrive && onSaveDrive(oitiva)}
-                        className={`p-2 rounded-xl text-[11px] font-bold transition-all flex flex-col items-center gap-1.5 text-center cursor-pointer border ${
-                          isDark 
-                            ? 'bg-[#120d22] hover:bg-amber-950/40 text-amber-200 border-amber-500/30 hover:border-amber-400' 
-                            : 'bg-amber-50 hover:bg-amber-100 text-amber-950 border-amber-300 shadow-sm'
-                        }`}
-                        title="Google Drive"
-                      >
-                        <HardDrive className={`w-4 h-4 ${isDark ? 'text-amber-400' : 'text-amber-700'}`} />
-                        <span>Drive</span>
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => onSaveDrive && onSaveDrive(oitiva)}
+                          className={`p-2 rounded-xl text-[11px] font-bold transition-all flex flex-col items-center gap-1.5 text-center cursor-pointer border ${
+                            isDark 
+                              ? 'bg-[#120d22] hover:bg-amber-950/40 text-amber-200 border-amber-500/30 hover:border-amber-400' 
+                              : 'bg-amber-50 hover:bg-amber-100 text-amber-950 border-amber-300 shadow-sm'
+                          }`}
+                          title="Google Drive"
+                        >
+                          <HardDrive className={`w-4 h-4 ${isDark ? 'text-amber-400' : 'text-amber-700'}`} />
+                          <span>Drive</span>
+                        </button>
+                      </div>
                     </div>
-                  </div>
+                  )}
 
-                  {/* PAINEL INTIMAÇÃO & REMARCAÇÃO (LOGO ABAIXO DO GOOGLE WORKSPACE, LADO A LADO COM ESPAÇO COMPLETO) */}
-                  <div className={`grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 border-t ${isDark ? 'border-purple-900/40' : 'border-purple-200'}`}>
-                    {/* Botão 1: Status da Intimação (Interativo) */}
-                    <button
-                      id="btn-toggle-intimacao-status"
-                      type="button"
-                      onClick={() => {
-                        hapticToggle();
-                        if (onToggleIntimationSent) {
-                          onToggleIntimationSent(oitiva.id, !oitiva.intimationSent);
-                        }
-                      }}
-                      className={`p-3 rounded-2xl border-2 flex items-center justify-between transition-all duration-200 cursor-pointer text-left group shadow-md active:scale-98 ${
-                        oitiva.intimationSent
-                          ? isDark 
-                            ? 'bg-gradient-to-r from-emerald-950/90 to-teal-950/80 hover:from-emerald-900/90 hover:to-teal-900/80 border-emerald-400/80 hover:border-emerald-300 shadow-emerald-950/60 ring-1 ring-emerald-500/40'
-                            : 'bg-emerald-50 hover:bg-emerald-100 border-emerald-400 shadow-emerald-200/50 text-emerald-950'
-                          : isDark
-                            ? 'bg-amber-950/50 hover:bg-amber-900/60 border-amber-500/60 hover:border-amber-400 shadow-amber-950/40'
-                            : 'bg-amber-50 hover:bg-amber-100 border-amber-400 shadow-amber-200/50 text-amber-950'
-                      }`}
-                      title="Clique para alternar o status da intimação (Enviada / Pendente)"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-sm transition-transform group-hover:scale-105 ${
+                  {/* PAINEL INTIMAÇÃO & REMARCAÇÃO */}
+                  <div className={`grid grid-cols-1 ${readOnly ? '' : 'sm:grid-cols-2'} gap-2 pt-1 border-t ${isDark ? 'border-purple-900/40' : 'border-purple-200'}`}>
+                    {readOnly ? (
+                      <div
+                        className={`p-3 rounded-2xl border-2 flex items-center justify-between shadow-md ${
                           oitiva.intimationSent
-                            ? isDark ? 'bg-emerald-500/30 border-2 border-emerald-400 text-emerald-300' : 'bg-emerald-200 border-2 border-emerald-500 text-emerald-950'
-                            : isDark ? 'bg-amber-500/20 border border-amber-400 text-amber-300' : 'bg-amber-200 border border-amber-500 text-amber-950'
-                        }`}>
-                          {oitiva.intimationSent ? (
-                            <CheckCircle2 className={`w-5 h-5 ${isDark ? 'text-emerald-300' : 'text-emerald-800'}`} />
-                          ) : (
-                            <AlertCircle className={`w-5 h-5 ${isDark ? 'text-amber-400' : 'text-amber-800'}`} />
-                          )}
-                        </div>
-                        <div className="min-w-0">
-                          <span className={`text-[10px] uppercase font-black tracking-wider block ${
-                            oitiva.intimationSent 
-                              ? (isDark ? 'text-emerald-400' : 'text-emerald-900') 
-                              : (isDark ? 'text-amber-400' : 'text-amber-900')
+                            ? isDark 
+                              ? 'bg-gradient-to-r from-emerald-950/90 to-teal-950/80 border-emerald-400/80'
+                              : 'bg-emerald-50 border-emerald-400 text-emerald-950'
+                            : isDark
+                              ? 'bg-amber-950/50 border-amber-500/60'
+                              : 'bg-amber-50 border-amber-400 text-amber-950'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-sm ${
+                            oitiva.intimationSent
+                              ? isDark ? 'bg-emerald-500/30 border-2 border-emerald-400 text-emerald-300' : 'bg-emerald-200 border-2 border-emerald-500 text-emerald-950'
+                              : isDark ? 'bg-amber-500/20 border border-amber-400 text-amber-300' : 'bg-amber-200 border border-amber-500 text-amber-950'
                           }`}>
-                            Status Intimação
-                          </span>
-                          <span className={`text-xs font-black block ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                            {oitiva.intimationSent ? 'Enviada' : 'Pendente'}
-                          </span>
+                            {oitiva.intimationSent ? (
+                              <CheckCircle2 className={`w-5 h-5 ${isDark ? 'text-emerald-300' : 'text-emerald-800'}`} />
+                            ) : (
+                              <AlertCircle className={`w-5 h-5 ${isDark ? 'text-amber-400' : 'text-amber-800'}`} />
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <span className={`text-[10px] uppercase font-black tracking-wider block ${
+                              oitiva.intimationSent 
+                                ? (isDark ? 'text-emerald-400' : 'text-emerald-900') 
+                                : (isDark ? 'text-amber-400' : 'text-amber-900')
+                            }`}>
+                              Status Intimação
+                            </span>
+                            <span className={`text-xs font-black block ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                              {oitiva.intimationSent ? 'Enviada / Emitida' : 'Pendente'}
+                            </span>
+                          </div>
                         </div>
-                      </div>
-
-                      <div className="flex items-center shrink-0 ml-1">
-                        <span className={`px-2 py-1 text-[9px] font-black rounded-lg tracking-wider uppercase transition-all shadow-sm ${
-                          oitiva.intimationSent
-                            ? isDark ? 'bg-emerald-500 text-emerald-950 group-hover:bg-emerald-400' : 'bg-emerald-300 text-emerald-950 border border-emerald-400'
-                            : isDark ? 'bg-amber-500/20 text-amber-300 border border-amber-500/50 group-hover:bg-amber-500/30' : 'bg-amber-200 text-amber-950 border border-amber-400'
-                        }`}>
-                          {oitiva.intimationSent ? 'OK' : 'Mudar'}
-                        </span>
-                      </div>
-                    </button>
-
-                    {/* Botão 2: Remarcar Oitiva (Ao lado do Status da Intimação, abaixo do Google Workspace) */}
-                    <button
-                      id="btn-remarcar-oitiva"
-                      type="button"
-                      onClick={handleStartReschedule}
-                      className={`p-3 rounded-2xl border-2 flex items-center justify-between transition-all duration-200 cursor-pointer text-left group shadow-md hover:scale-[1.01] ${
-                        isDark 
-                          ? 'border-amber-400/90 bg-gradient-to-r from-amber-950 via-amber-900 to-amber-950 hover:from-amber-900 hover:to-amber-800 text-amber-200 shadow-amber-950/60 ring-1 ring-amber-500/40' 
-                          : 'border-amber-400 bg-amber-50 hover:bg-amber-100 text-amber-950 shadow-amber-200/50'
-                      }`}
-                      title="Remarcar esta oitiva para nova data/hora e salvar no histórico"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-sm transition-transform group-hover:rotate-45 ${
-                          isDark ? 'bg-amber-500/30 border-2 border-amber-400 text-amber-300' : 'bg-amber-200 border-2 border-amber-400 text-amber-950'
-                        }`}>
-                          <RotateCcw className="w-5 h-5 text-amber-700" />
-                        </div>
-                        <div className="min-w-0">
-                          <span className={`text-[10px] uppercase font-black tracking-wider block ${isDark ? 'text-amber-400' : 'text-amber-900'}`}>
-                            Pauta & Agenda
-                          </span>
-                          <span className={`text-xs font-black block ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                            Remarcar
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center shrink-0 ml-1">
                         <span className={`px-2 py-1 text-[9px] font-black rounded-lg tracking-wider uppercase shadow-sm ${
-                          isDark ? 'bg-amber-400 text-amber-950 group-hover:bg-amber-300' : 'bg-amber-300 text-amber-950 border border-amber-400'
+                          oitiva.intimationSent
+                            ? isDark ? 'bg-emerald-500 text-emerald-950' : 'bg-emerald-300 text-emerald-950 border border-emerald-400'
+                            : isDark ? 'bg-amber-500/20 text-amber-300 border border-amber-500/50' : 'bg-amber-200 text-amber-950 border border-amber-400'
                         }`}>
-                          Remarcar
+                          {oitiva.intimationSent ? 'OK' : 'Pendente'}
                         </span>
                       </div>
-                    </button>
+                    ) : (
+                      <>
+                        {/* Botão 1: Status da Intimação (Interativo) */}
+                        <button
+                          id="btn-toggle-intimacao-status"
+                          type="button"
+                          onClick={() => {
+                            hapticToggle();
+                            if (onToggleIntimationSent) {
+                              onToggleIntimationSent(oitiva.id, !oitiva.intimationSent);
+                            }
+                          }}
+                          className={`p-3 rounded-2xl border-2 flex items-center justify-between transition-all duration-200 cursor-pointer text-left group shadow-md active:scale-98 ${
+                            oitiva.intimationSent
+                              ? isDark 
+                                ? 'bg-gradient-to-r from-emerald-950/90 to-teal-950/80 hover:from-emerald-900/90 hover:to-teal-900/80 border-emerald-400/80 hover:border-emerald-300 shadow-emerald-950/60 ring-1 ring-emerald-500/40'
+                                : 'bg-emerald-50 hover:bg-emerald-100 border-emerald-400 shadow-emerald-200/50 text-emerald-950'
+                              : isDark
+                                ? 'bg-amber-950/50 hover:bg-amber-900/60 border-amber-500/60 hover:border-amber-400 shadow-amber-950/40'
+                                : 'bg-amber-50 hover:bg-amber-100 border-amber-400 shadow-amber-200/50 text-amber-950'
+                          }`}
+                          title="Clique para alternar o status da intimação (Enviada / Pendente)"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-sm transition-transform group-hover:scale-105 ${
+                              oitiva.intimationSent
+                                ? isDark ? 'bg-emerald-500/30 border-2 border-emerald-400 text-emerald-300' : 'bg-emerald-200 border-2 border-emerald-500 text-emerald-950'
+                                : isDark ? 'bg-amber-500/20 border border-amber-400 text-amber-300' : 'bg-amber-200 border border-amber-500 text-amber-950'
+                            }`}>
+                              {oitiva.intimationSent ? (
+                                <CheckCircle2 className={`w-5 h-5 ${isDark ? 'text-emerald-300' : 'text-emerald-800'}`} />
+                              ) : (
+                                <AlertCircle className={`w-5 h-5 ${isDark ? 'text-amber-400' : 'text-amber-800'}`} />
+                              )}
+                            </div>
+                            <div className="min-w-0">
+                              <span className={`text-[10px] uppercase font-black tracking-wider block ${
+                                oitiva.intimationSent 
+                                  ? (isDark ? 'text-emerald-400' : 'text-emerald-900') 
+                                  : (isDark ? 'text-amber-400' : 'text-amber-900')
+                              }`}>
+                                Status Intimação
+                              </span>
+                              <span className={`text-xs font-black block ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                                {oitiva.intimationSent ? 'Enviada' : 'Pendente'}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center shrink-0 ml-1">
+                            <span className={`px-2 py-1 text-[9px] font-black rounded-lg tracking-wider uppercase transition-all shadow-sm ${
+                              oitiva.intimationSent
+                                ? isDark ? 'bg-emerald-500 text-emerald-950 group-hover:bg-emerald-400' : 'bg-emerald-300 text-emerald-950 border border-emerald-400'
+                                : isDark ? 'bg-amber-500/20 text-amber-300 border border-amber-500/50 group-hover:bg-amber-500/30' : 'bg-amber-200 text-amber-950 border border-amber-400'
+                            }`}>
+                              {oitiva.intimationSent ? 'OK' : 'Mudar'}
+                            </span>
+                          </div>
+                        </button>
+
+                        {/* Botão 2: Remarcar Oitiva */}
+                        <button
+                          id="btn-remarcar-oitiva"
+                          type="button"
+                          onClick={handleStartReschedule}
+                          className={`p-3 rounded-2xl border-2 flex items-center justify-between transition-all duration-200 cursor-pointer text-left group shadow-md hover:scale-[1.01] ${
+                            isDark 
+                              ? 'border-amber-400/90 bg-gradient-to-r from-amber-950 via-amber-900 to-amber-950 hover:from-amber-900 hover:to-amber-800 text-amber-200 shadow-amber-950/60 ring-1 ring-amber-500/40' 
+                              : 'border-amber-400 bg-amber-50 hover:bg-amber-100 text-amber-950 shadow-amber-200/50'
+                          }`}
+                          title="Remarcar esta oitiva para nova data/hora e salvar no histórico"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-sm transition-transform group-hover:rotate-45 ${
+                              isDark ? 'bg-amber-500/30 border-2 border-amber-400 text-amber-300' : 'bg-amber-200 border-2 border-amber-400 text-amber-950'
+                            }`}>
+                              <RotateCcw className="w-5 h-5 text-amber-700" />
+                            </div>
+                            <div className="min-w-0">
+                              <span className={`text-[10px] uppercase font-black tracking-wider block ${isDark ? 'text-amber-400' : 'text-amber-900'}`}>
+                                Pauta & Agenda
+                              </span>
+                              <span className={`text-xs font-black block ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                                Remarcar
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center shrink-0 ml-1">
+                            <span className={`px-2 py-1 text-[9px] font-black rounded-lg tracking-wider uppercase shadow-sm ${
+                              isDark ? 'bg-amber-400 text-amber-950 group-hover:bg-amber-300' : 'bg-amber-300 text-amber-950 border border-amber-400'
+                            }`}>
+                              Remarcar
+                            </span>
+                          </div>
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
 
@@ -1341,7 +1478,8 @@ export const OitivaDetailModal: React.FC<OitivaDetailModalProps> = ({
         oitiva={oitiva}
         allOitivas={allOitivas}
         user={user}
-        onMarkStatusAsAbsent={async (id) => {
+        readOnly={readOnly}
+        onMarkStatusAsAbsent={readOnly ? undefined : async (id) => {
           await onStatusChange(id, 'Não Compareceu');
         }}
       />

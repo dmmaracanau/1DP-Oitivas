@@ -9,9 +9,11 @@ import {
   RotateCcw, 
   Calendar as CalendarIcon,
   X,
-  AlertTriangle
+  AlertTriangle,
+  User
 } from 'lucide-react';
 import { Oitiva, HearingStatus } from '../types/oitiva';
+import { getCreatorFullName } from '../utils/formatters';
 import { hapticSelection, hapticStatusChange, hapticToggle, hapticWarning } from '../utils/haptics';
 import { useTheme } from '../context/ThemeContext';
 
@@ -23,6 +25,7 @@ interface SwipeableOitivaCardProps {
   onOpenWhatsApp?: (oitiva: Oitiva) => void;
   onDeleteOitiva?: (id: string) => Promise<void> | void;
   onRescheduleOitiva?: (id: string, newDate: string, newTime: string, reason?: string) => Promise<void> | void;
+  readOnly?: boolean;
 }
 
 const cycleHearingStatus = (current: HearingStatus): HearingStatus => {
@@ -39,7 +42,8 @@ export const SwipeableOitivaCard: React.FC<SwipeableOitivaCardProps> = ({
   onToggleIntimationSent,
   onOpenWhatsApp,
   onDeleteOitiva,
-  onRescheduleOitiva
+  onRescheduleOitiva,
+  readOnly = false
 }) => {
   const { isDark } = useTheme();
   const [translateX, setTranslateX] = useState<number>(0);
@@ -61,6 +65,7 @@ export const SwipeableOitivaCard: React.FC<SwipeableOitivaCardProps> = ({
   const hasTriggeredHapticRef = useRef<boolean>(false);
 
   const status = oitiva.status || 'Agendada';
+  const creatorName = getCreatorFullName(oitiva);
 
   // Card theme styling according to status and theme
   let cardBg = isDark ? 'bg-[#19112e] border-purple-500/70 text-white' : 'bg-white border-purple-300 text-slate-900 shadow-sm';
@@ -82,7 +87,7 @@ export const SwipeableOitivaCard: React.FC<SwipeableOitivaCardProps> = ({
 
   // --- TOUCH HANDLERS ---
   const handleTouchStart = (e: React.TouchEvent) => {
-    if (e.touches.length !== 1) return;
+    if (readOnly || e.touches.length !== 1) return;
     startXRef.current = e.touches[0].clientX;
     startYRef.current = e.touches[0].clientY;
     currentTranslateXRef.current = translateX;
@@ -92,7 +97,7 @@ export const SwipeableOitivaCard: React.FC<SwipeableOitivaCardProps> = ({
   };
 
   const handleTouchMove = (e: React.TouchEvent) => {
-    if (!isDragging || e.touches.length !== 1) return;
+    if (readOnly || !isDragging || e.touches.length !== 1) return;
 
     const currentX = e.touches[0].clientX;
     const currentY = e.touches[0].clientY;
@@ -131,7 +136,7 @@ export const SwipeableOitivaCard: React.FC<SwipeableOitivaCardProps> = ({
   };
 
   const handleTouchEnd = () => {
-    if (!isDragging) return;
+    if (readOnly || !isDragging) return;
     setIsDragging(false);
 
     if (translateX >= 75) {
@@ -201,72 +206,76 @@ export const SwipeableOitivaCard: React.FC<SwipeableOitivaCardProps> = ({
         {/* ========================================================================= */}
         {/* BACKGROUND REVEAL - RIGHT SWIPE (CONCLUIR / REALIZADA)                     */}
         {/* ========================================================================= */}
-        <div 
-          className={`absolute inset-0 bg-gradient-to-r from-emerald-600 via-emerald-700 to-teal-800 flex items-center px-5 transition-opacity ${
-            isSwipingRight ? 'opacity-100' : 'opacity-0 pointer-events-none'
-          }`}
-        >
-          <div className="flex items-center gap-2.5 text-white font-black text-sm">
-            <div className={`w-8 h-8 rounded-full bg-white/20 flex items-center justify-center transition-transform ${
-              isRightThresholdReached ? 'scale-125 bg-white text-emerald-700' : 'scale-100'
-            }`}>
-              <CheckCircle2 className="w-5 h-5" />
+        {!readOnly && (
+          <div 
+            className={`absolute inset-0 bg-gradient-to-r from-emerald-600 via-emerald-700 to-teal-800 flex items-center px-5 transition-opacity ${
+              isSwipingRight ? 'opacity-100' : 'opacity-0 pointer-events-none'
+            }`}
+          >
+            <div className="flex items-center gap-2.5 text-white font-black text-sm">
+              <div className={`w-8 h-8 rounded-full bg-white/20 flex items-center justify-center transition-transform ${
+                isRightThresholdReached ? 'scale-125 bg-white text-emerald-700' : 'scale-100'
+              }`}>
+                <CheckCircle2 className="w-5 h-5" />
+              </div>
+              <span>
+                {isRightThresholdReached ? '✓ Solte para Concluir!' : 'Arrastar para Concluir'}
+              </span>
             </div>
-            <span>
-              {isRightThresholdReached ? '✓ Solte para Concluir!' : 'Arrastar para Concluir'}
-            </span>
           </div>
-        </div>
+        )}
 
         {/* ========================================================================= */}
         {/* BACKGROUND REVEAL - LEFT SWIPE (REMARCAR & DELETAR)                       */}
         {/* ========================================================================= */}
-        <div 
-          className={`absolute inset-y-0 right-0 w-[150px] bg-[#140b24] border-l-2 border-purple-500/40 flex items-center justify-end z-0 ${
-            translateX < 0 ? 'opacity-100' : 'opacity-0 pointer-events-none'
-          }`}
-        >
-          {/* Botão Remarcar */}
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              hapticSelection();
-              setShowRescheduleModal(true);
-            }}
-            className="flex-1 h-full bg-gradient-to-b from-amber-600 to-amber-700 hover:from-amber-500 hover:to-amber-600 text-white flex flex-col items-center justify-center gap-1 text-[11px] font-black border-r border-amber-400/40 active:scale-95 transition-all cursor-pointer"
-            title="Remarcar Oitiva"
+        {!readOnly && (
+          <div 
+            className={`absolute inset-y-0 right-0 w-[150px] bg-[#140b24] border-l-2 border-purple-500/40 flex items-center justify-end z-0 ${
+              translateX < 0 ? 'opacity-100' : 'opacity-0 pointer-events-none'
+            }`}
           >
-            <RotateCcw className="w-4 h-4" />
-            <span>Remarcar</span>
-          </button>
+            {/* Botão Remarcar */}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                hapticSelection();
+                setShowRescheduleModal(true);
+              }}
+              className="flex-1 h-full bg-gradient-to-b from-amber-600 to-amber-700 hover:from-amber-500 hover:to-amber-600 text-white flex flex-col items-center justify-center gap-1 text-[11px] font-black border-r border-amber-400/40 active:scale-95 transition-all cursor-pointer"
+              title="Remarcar Oitiva"
+            >
+              <RotateCcw className="w-4 h-4" />
+              <span>Remarcar</span>
+            </button>
 
-          {/* Botão Deletar */}
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              hapticWarning();
-              setShowDeleteConfirm(true);
-            }}
-            className="flex-1 h-full bg-gradient-to-b from-rose-600 to-red-700 hover:from-rose-500 hover:to-red-600 text-white flex flex-col items-center justify-center gap-1 text-[11px] font-black active:scale-95 transition-all cursor-pointer"
-            title="Deletar Oitiva"
-          >
-            <Trash2 className="w-4 h-4" />
-            <span>Deletar</span>
-          </button>
-        </div>
+            {/* Botão Deletar */}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                hapticWarning();
+                setShowDeleteConfirm(true);
+              }}
+              className="flex-1 h-full bg-gradient-to-b from-rose-600 to-red-700 hover:from-rose-500 hover:to-red-600 text-white flex flex-col items-center justify-center gap-1 text-[11px] font-black active:scale-95 transition-all cursor-pointer"
+              title="Deletar Oitiva"
+            >
+              <Trash2 className="w-4 h-4" />
+              <span>Deletar</span>
+            </button>
+          </div>
+        )}
 
         {/* ========================================================================= */}
         {/* CARD PRINCIPAL (SUPERFÍCIE DESLIZÁVEL COM TOUCH EVENTS)                   */}
         {/* ========================================================================= */}
         <div
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
-          onTouchCancel={handleTouchCancel}
+          onTouchStart={readOnly ? undefined : handleTouchStart}
+          onTouchMove={readOnly ? undefined : handleTouchMove}
+          onTouchEnd={readOnly ? undefined : handleTouchEnd}
+          onTouchCancel={readOnly ? undefined : handleTouchCancel}
           style={{
-            transform: `translateX(${translateX}px)`,
+            transform: `translateX(${readOnly ? 0 : translateX}px)`,
             transition: isDragging ? 'none' : 'transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1)'
           }}
           className={`relative z-10 p-3 rounded-2xl border-2 ${cardBg} shadow-md flex flex-col gap-2 transition-colors`}
@@ -305,23 +314,31 @@ export const SwipeableOitivaCard: React.FC<SwipeableOitivaCardProps> = ({
               )}
             </div>
 
-            {/* Interactive Status Button: Tap to cycle status */}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                hapticStatusChange();
-                if (onQuickStatusChange) {
-                  const next = cycleHearingStatus(status);
-                  onQuickStatusChange(oitiva.id, next);
-                }
-              }}
-              className={`text-[10px] font-black px-2.5 py-1 rounded-xl uppercase tracking-wider border-2 shadow-sm transition-all active:scale-90 flex items-center gap-1.5 cursor-pointer select-none ${statusPill}`}
-              title="Toque para alternar o status da oitiva"
-            >
-              <span>{status}</span>
-              <span className="text-[9px] opacity-75 font-mono">↻</span>
-            </button>
+            {/* Status Badge (Static for readOnly, interactive cycling otherwise) */}
+            {readOnly ? (
+              <span
+                className={`text-[10px] font-black px-2.5 py-1 rounded-xl uppercase tracking-wider border-2 shadow-sm flex items-center gap-1.5 select-none ${statusPill}`}
+              >
+                <span>{status}</span>
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  hapticStatusChange();
+                  if (onQuickStatusChange) {
+                    const next = cycleHearingStatus(status);
+                    onQuickStatusChange(oitiva.id, next);
+                  }
+                }}
+                className={`text-[10px] font-black px-2.5 py-1 rounded-xl uppercase tracking-wider border-2 shadow-sm transition-all active:scale-90 flex items-center gap-1.5 cursor-pointer select-none ${statusPill}`}
+                title="Toque para alternar o status da oitiva"
+              >
+                <span>{status}</span>
+                <span className="text-[9px] opacity-75 font-mono">↻</span>
+              </button>
+            )}
           </div>
 
           {/* Middle Line: Person Name (Clickable to open modal) + Role Badge */}
@@ -348,6 +365,14 @@ export const SwipeableOitivaCard: React.FC<SwipeableOitivaCardProps> = ({
               }`}>
                 {oitiva.procedureNumber ? `Proc: ${oitiva.procedureNumber}` : 'Sem número de procedimento'}
               </p>
+              {creatorName && (
+                <p className={`text-[11px] mt-1 flex items-center gap-1 font-bold ${
+                  isDark ? 'text-purple-200' : 'text-slate-800'
+                }`}>
+                  <User className={`w-3 h-3 shrink-0 ${isDark ? 'text-purple-300' : 'text-purple-700'}`} />
+                  <span className="break-words">Policial: {creatorName}</span>
+                </p>
+              )}
             </div>
             {oitiva.role && (
               <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border shrink-0 ${
@@ -364,33 +389,50 @@ export const SwipeableOitivaCard: React.FC<SwipeableOitivaCardProps> = ({
           <div className={`flex items-center justify-between pt-2 border-t mt-0.5 gap-2 ${
             isDark ? 'border-white/10' : 'border-slate-200'
           }`}>
-            {/* Intimation Sent Toggle */}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                hapticToggle();
-                if (onToggleIntimationSent) {
-                  onToggleIntimationSent(oitiva.id, !oitiva.intimationSent);
-                }
-              }}
-              className={`flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-lg border transition-all active:scale-95 ${
-                oitiva.intimationSent
-                  ? (isDark
-                      ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/60'
-                      : 'bg-emerald-100 text-emerald-950 border-emerald-400')
-                  : (isDark
-                      ? 'bg-zinc-900 text-zinc-400 border-zinc-700'
-                      : 'bg-slate-100 text-slate-700 border-slate-300')
-              }`}
-            >
-              <FileText className="w-3 h-3" />
-              <span>{oitiva.intimationSent ? 'Intimação Enviada' : 'Intimar'}</span>
-            </button>
+            {/* Intimation Sent Status */}
+            {readOnly ? (
+              <span
+                className={`flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-lg border ${
+                  oitiva.intimationSent
+                    ? (isDark
+                        ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/60'
+                        : 'bg-emerald-100 text-emerald-950 border-emerald-400')
+                    : (isDark
+                        ? 'bg-zinc-900 text-zinc-400 border-zinc-700'
+                        : 'bg-slate-100 text-slate-700 border-slate-300')
+                }`}
+              >
+                <FileText className="w-3 h-3" />
+                <span>{oitiva.intimationSent ? 'Intimação Enviada' : 'Intimação Pendente'}</span>
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  hapticToggle();
+                  if (onToggleIntimationSent) {
+                    onToggleIntimationSent(oitiva.id, !oitiva.intimationSent);
+                  }
+                }}
+                className={`flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-lg border transition-all active:scale-95 ${
+                  oitiva.intimationSent
+                    ? (isDark
+                        ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/60'
+                        : 'bg-emerald-100 text-emerald-950 border-emerald-400')
+                    : (isDark
+                        ? 'bg-zinc-900 text-zinc-400 border-zinc-700'
+                        : 'bg-slate-100 text-slate-700 border-slate-300')
+                }`}
+              >
+                <FileText className="w-3 h-3" />
+                <span>{oitiva.intimationSent ? 'Intimação Enviada' : 'Intimar'}</span>
+              </button>
+            )}
 
             <div className="flex items-center gap-1.5">
               {/* WhatsApp Button */}
-              {onOpenWhatsApp && (
+              {!readOnly && onOpenWhatsApp && (
                 <button
                   type="button"
                   onClick={(e) => {

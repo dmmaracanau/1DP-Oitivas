@@ -10,6 +10,7 @@ interface PrintPautaModalProps {
   oitivas: Oitiva[];
   currentDate: Date;
   onOpenWorkspaceWithPauta?: (tab: 'drive' | 'gmail') => void;
+  readOnly?: boolean;
 }
 
 export const PrintPautaModal: React.FC<PrintPautaModalProps> = ({
@@ -17,7 +18,8 @@ export const PrintPautaModal: React.FC<PrintPautaModalProps> = ({
   onClose,
   oitivas,
   currentDate,
-  onOpenWorkspaceWithPauta
+  onOpenWorkspaceWithPauta,
+  readOnly = false
 }) => {
   const [selectedDate, setSelectedDate] = useState(
     new Date().toISOString().split('T')[0]
@@ -63,7 +65,7 @@ export const PrintPautaModal: React.FC<PrintPautaModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            {onOpenWorkspaceWithPauta && (
+            {!readOnly && onOpenWorkspaceWithPauta && (
               <>
                 <button
                   id="pauta-export-drive-btn"

@@ -66,6 +66,20 @@
           "description": "Provedor de autenticação (password, google, anonymous)",
           "maxLength": 50
         },
+        "role": {
+          "type": "string",
+          "description": "Papel de acesso do usuário no sistema (admin, user, viewer)",
+          "enum": ["admin", "user", "viewer"]
+        },
+        "isAdmin": {
+          "type": "boolean",
+          "description": "Indica privilégio administrativo completo"
+        },
+        "preferredTheme": {
+          "type": "string",
+          "description": "Preferência de tema visual do usuário (dark ou light)",
+          "enum": ["dark", "light"]
+        },
         "updatedAt": {
           "type": "number",
           "description": "Timestamp Unix da última sincronização de perfil"
@@ -209,6 +223,11 @@
           "type": "string",
           "description": "Identificador do usuário ou cartório que criou",
           "maxLength": 150
+        },
+        "createdByUid": {
+          "type": "string",
+          "description": "UID do policial que criou a oitiva",
+          "maxLength": 128
         },
         "uid": {
           "type": "string",

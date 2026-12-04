@@ -1,9 +1,11 @@
 import { 
   collection, 
+  collectionGroup,
   onSnapshot, 
   setDoc, 
   deleteDoc, 
   doc, 
+  getDoc,
   getDocs,
   Unsubscribe
 } from 'firebase/firestore';
@@ -19,6 +21,8 @@ import {
 import { db, rtdb, auth, handleFirestoreError, OperationType, executeFirestoreWithRetry } from '../firebase';
 import { Oitiva } from '../types/oitiva';
 import { formatDateBR } from '../utils/formatters';
+
+const ADMIN_ALL_CACHE_KEY = 'oitivas_admin_all_cache_v1';
 
 // Sanitiza payload para evitar valores undefined no Firestore
 function sanitizePayload<T extends Record<string, any>>(obj: T): Record<string, any> {
@@ -104,6 +108,195 @@ export function resolveActiveUid(explicitUid?: string, dataUid?: string): string
   return DEFAULT_SHARED_GUEST_UID;
 }
 
+function getAdminLocalCache(): Oitiva[] {
+  try {
+    const raw = localStorage.getItem(ADMIN_ALL_CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {}
+  return [];
+}
+
+function setAdminLocalCache(data: Oitiva[]) {
+  try {
+    localStorage.setItem(ADMIN_ALL_CACHE_KEY, JSON.stringify(data));
+  } catch (err) {
+    console.warn("Falha ao salvar cache administrativo:", err);
+  }
+}
+
+function upsertAdminLocalCache(itemPatch: Partial<Oitiva> & { id: string }) {
+  try {
+    const current = getAdminLocalCache();
+    if (current.length === 0) return;
+    const exists = current.some(x => x.id === itemPatch.id);
+    const updated = exists
+      ? current.map(x => (x.id === itemPatch.id ? { ...x, ...itemPatch } : x))
+      : [{ ...(itemPatch as Oitiva) }, ...current];
+    setAdminLocalCache(sortOitivas(updated));
+  } catch {}
+}
+
+function removeFromAdminLocalCache(id: string) {
+  try {
+    const current = getAdminLocalCache();
+    if (current.length === 0) return;
+    setAdminLocalCache(current.filter(x => x.id !== id));
+  } catch {}
+}
+
+function getCurrentOperatorName(): string {
+  try {
+    const sessionRaw = localStorage.getItem('oitivas_user_session');
+    if (sessionRaw) {
+      const parsed = JSON.parse(sessionRaw);
+      if (parsed?.displayName && parsed.displayName.trim()) {
+        return parsed.displayName.trim();
+      }
+      if (parsed?.email && parsed.email.trim()) {
+        return parsed.email.trim();
+      }
+    }
+  } catch {}
+  if (auth.currentUser?.displayName) return auth.currentUser.displayName;
+  if (auth.currentUser?.email) return auth.currentUser.email;
+  return 'Servidor Policial';
+}
+
+// Resolve o UID proprietário exato para mutações (preserva o UID original do dono mesmo para contas guest ou outros usuários editados por admin)
+function resolveTargetUidForMutation(explicitOwnerUid?: string, dataUid?: string): string {
+  if (explicitOwnerUid && explicitOwnerUid.trim()) {
+    return explicitOwnerUid.trim();
+  }
+  if (dataUid && dataUid.trim()) {
+    return dataUid.trim();
+  }
+  return resolveActiveUid();
+}
+
+interface UserDirectoryEntry {
+  displayName?: string;
+  email?: string;
+  username?: string;
+}
+
+function resolveCreatorFullNameFromDirectory(
+  oitiva: Oitiva,
+  usersMap: Map<string, UserDirectoryEntry>
+): string {
+  const lookupUids = [oitiva.createdByUid, oitiva.uid].filter((v): v is string => Boolean(v && v.trim()));
+  let directoryName = '';
+  let directoryEmail = '';
+
+  for (const uid of lookupUids) {
+    const entry = usersMap.get(uid);
+    if (entry) {
+      if (!directoryName && entry.displayName && entry.displayName.trim()) {
+        const clean = entry.displayName.trim();
+        if (clean.toLowerCase() !== 'servidor' && clean.toLowerCase() !== 'cartório de oitivas') {
+          directoryName = clean;
+        }
+      }
+      if (!directoryEmail && entry.email) {
+        directoryEmail = entry.email;
+      }
+    }
+  }
+
+  const storedCreator = (oitiva.createdBy || '').trim();
+  const storedLower = storedCreator.toLowerCase();
+  const isGenericOrEmail =
+    !storedCreator ||
+    storedLower === 'cartório de oitivas' ||
+    storedLower === 'cartorio de oitivas' ||
+    storedLower === 'servidor' ||
+    storedLower === 'servidor policial' ||
+    storedCreator.includes('@');
+
+  if (directoryName) {
+    return directoryName;
+  }
+  if (storedCreator && !isGenericOrEmail) {
+    return storedCreator;
+  }
+  if (storedCreator) {
+    return storedCreator;
+  }
+  if (directoryEmail) {
+    return directoryEmail;
+  }
+  if (oitiva.clerkName && oitiva.clerkName.trim()) {
+    return oitiva.clerkName.trim();
+  }
+  return 'Servidor Policial';
+}
+
+function mapRawToOitiva(id: string, d: any, ownerUid: string): Oitiva {
+  return {
+    id,
+    uid: ownerUid,
+    personName: d.personName || 'Sem nome',
+    date: d.date || '',
+    time: d.time || '',
+    procedureNumber: d.procedureNumber || '',
+    procedureType: d.procedureType || '',
+    role: d.role || 'Testemunha',
+    cpf: d.cpf || '',
+    rg: d.rg || '',
+    phone: d.phone || '',
+    email: d.email || '',
+    address: d.address || '',
+    neighborhood: d.neighborhood || '',
+    city: d.city || '',
+    officerName: d.officerName || '',
+    clerkName: d.clerkName || '',
+    modality: d.modality || 'Presencial',
+    locationOrLink: d.locationOrLink || '',
+    status: d.status || 'Agendada',
+    notes: d.notes || '',
+    intimationSent: Boolean(d.intimationSent),
+    intimationNumber: d.intimationNumber || '',
+    intimationAdditionalInfo: d.intimationAdditionalInfo || '',
+    history: Array.isArray(d.history) ? d.history : [],
+    googleCalendarEventId: d.googleCalendarEventId || '',
+    googleDriveDocId: d.googleDriveDocId || '',
+    googleDriveDocUrl: d.googleDriveDocUrl || '',
+    lastGmailSentAt: d.lastGmailSentAt || undefined,
+    createdAt: typeof d.createdAt === 'number' ? d.createdAt : Date.now(),
+    updatedAt: typeof d.updatedAt === 'number' ? d.updatedAt : Date.now(),
+    createdBy: d.createdBy || '',
+    createdByUid: d.createdByUid || ownerUid
+  };
+}
+
+async function findOitivaRecord(id: string, targetUid: string): Promise<Oitiva | undefined> {
+  const userCached = getLocalCache(targetUid).find(x => x.id === id);
+  if (userCached) return userCached;
+
+  const adminCached = getAdminLocalCache().find(x => x.id === id);
+  if (adminCached) return adminCached;
+
+  try {
+    const docSnap = await getDoc(doc(db, 'users', targetUid, 'oitivas', id));
+    if (docSnap.exists()) {
+      return mapRawToOitiva(docSnap.id, docSnap.data(), targetUid);
+    }
+  } catch {}
+
+  try {
+    if (rtdb) {
+      const snap = await rtdbGet(rtdbRef(rtdb, `users/${targetUid}/oitivas/${id}`));
+      if (snap.exists()) {
+        return mapRawToOitiva(id, snap.val(), targetUid);
+      }
+    }
+  } catch {}
+
+  return undefined;
+}
+
 function sortOitivas(items: Oitiva[]): Oitiva[] {
   return items.sort((a, b) => {
     const dateComp = (a.date || '').localeCompare(b.date || '');
@@ -148,40 +341,7 @@ export const oitivaService = {
           const itemsMap = new Map<string, Oitiva>();
 
           snapshot.forEach((docSnap) => {
-            const d = docSnap.data();
-            itemsMap.set(docSnap.id, {
-              id: docSnap.id,
-              uid: targetUid,
-              personName: d.personName || 'Sem nome',
-              date: d.date || '',
-              time: d.time || '',
-              procedureNumber: d.procedureNumber || '',
-              procedureType: d.procedureType || '',
-              role: d.role || 'Testemunha',
-              cpf: d.cpf || '',
-              rg: d.rg || '',
-              phone: d.phone || '',
-              email: d.email || '',
-              address: d.address || '',
-              neighborhood: d.neighborhood || '',
-              city: d.city || '',
-              officerName: d.officerName || '',
-              clerkName: d.clerkName || '',
-              modality: d.modality || 'Presencial',
-              locationOrLink: d.locationOrLink || '',
-              status: d.status || 'Agendada',
-              notes: d.notes || '',
-              intimationSent: Boolean(d.intimationSent),
-              intimationNumber: d.intimationNumber || '',
-              history: Array.isArray(d.history) ? d.history : [],
-              googleCalendarEventId: d.googleCalendarEventId || '',
-              googleDriveDocId: d.googleDriveDocId || '',
-              googleDriveDocUrl: d.googleDriveDocUrl || '',
-              lastGmailSentAt: d.lastGmailSentAt || undefined,
-              createdAt: typeof d.createdAt === 'number' ? d.createdAt : Date.now(),
-              updatedAt: typeof d.updatedAt === 'number' ? d.updatedAt : Date.now(),
-              createdBy: d.createdBy || ''
-            });
+            itemsMap.set(docSnap.id, mapRawToOitiva(docSnap.id, docSnap.data(), targetUid));
           });
 
           // Proteção anti-perda: se o snapshot do Firestore vier vazio (por exemplo, durante oscilação transitória de conexão),
@@ -289,6 +449,183 @@ export const oitivaService = {
   },
 
   /**
+   * Assinatura em tempo real GLOBAL (exclusiva para usuários Administradores).
+   * Carrega e agrega TODAS as oitivas de TODOS os usuários do sistema (Firestore + RTDB),
+   * enriquecendo cada registro com o nome completo do Policial criador a partir do diretório de usuários.
+   */
+  subscribeAllUsers(
+    onData: (oitivas: Oitiva[]) => void,
+    onError?: (err: Error) => void,
+    onStatusChange?: (status: 'connected' | 'syncing' | 'offline') => void
+  ): () => void {
+    if (onStatusChange) onStatusChange('syncing');
+
+    const cached = getAdminLocalCache();
+    if (cached.length > 0) {
+      onData(sortOitivas([...cached]));
+    } else {
+      onData([]);
+    }
+
+    const usersDirectory = new Map<string, UserDirectoryEntry>();
+    const firestoreOitivasMap = new Map<string, Oitiva>();
+    const rtdbOitivasMap = new Map<string, Oitiva>();
+    let hasFirestoreOitivasLoaded = false;
+
+    const emitMerged = () => {
+      const mergedMap = new Map<string, Oitiva>();
+
+      // 1. Base do Firestore (fonte primária quando carregada)
+      firestoreOitivasMap.forEach((item, key) => {
+        mergedMap.set(key, item);
+      });
+
+      // 2. Complemento do RTDB (inclui registros mais novos ou legados apenas no RTDB)
+      rtdbOitivasMap.forEach((rtdbItem, key) => {
+        const existing = mergedMap.get(key);
+        if (!existing) {
+          if (!hasFirestoreOitivasLoaded || rtdbItem) {
+            mergedMap.set(key, rtdbItem);
+          }
+        } else if ((rtdbItem.updatedAt || 0) > (existing.updatedAt || 0)) {
+          mergedMap.set(key, { ...existing, ...rtdbItem });
+        }
+      });
+
+      const enriched = Array.from(mergedMap.values()).map((item) => ({
+        ...item,
+        createdBy: resolveCreatorFullNameFromDirectory(item, usersDirectory)
+      }));
+
+      const sorted = sortOitivas(enriched);
+      if (sorted.length > 0 || hasFirestoreOitivasLoaded) {
+        setAdminLocalCache(sorted);
+        onData(sorted);
+      }
+    };
+
+    let unsubUsersFirestore: Unsubscribe | null = null;
+    let unsubOitivasGroup: Unsubscribe | null = null;
+    let unsubRTDBUsers: RTDBUnsubscribe | null = null;
+
+    // 1. Diretório de Usuários no Firestore (/users) para resolver o nome completo do Policial criador
+    try {
+      unsubUsersFirestore = onSnapshot(
+        collection(db, 'users'),
+        (snap) => {
+          snap.forEach((docSnap) => {
+            const d = docSnap.data();
+            usersDirectory.set(docSnap.id, {
+              displayName: d.displayName || '',
+              email: d.email || '',
+              username: d.username || ''
+            });
+          });
+          emitMerged();
+        },
+        (err) => {
+          console.warn('Aviso ao ler diretório de usuários no Firestore:', err);
+        }
+      );
+    } catch (err) {
+      console.warn('Erro ao assinar diretório de usuários:', err);
+    }
+
+    // 2. CollectionGroup de todas as subcoleções 'oitivas' (todos os usuários + eventual coleção raiz)
+    try {
+      unsubOitivasGroup = onSnapshot(
+        collectionGroup(db, 'oitivas'),
+        (snapshot) => {
+          if (onStatusChange) onStatusChange('connected');
+          hasFirestoreOitivasLoaded = true;
+          firestoreOitivasMap.clear();
+
+          snapshot.forEach((docSnap) => {
+            const d = docSnap.data();
+            const parentCollection = docSnap.ref.parent;
+            const ownerFromPath = parentCollection?.parent?.id;
+            const ownerUid = (ownerFromPath && ownerFromPath.trim()) || (d.uid && String(d.uid).trim()) || DEFAULT_SHARED_GUEST_UID;
+            const key = `${ownerUid}__${docSnap.id}`;
+            firestoreOitivasMap.set(key, mapRawToOitiva(docSnap.id, d, ownerUid));
+          });
+
+          emitMerged();
+        },
+        (firestoreErr) => {
+          console.warn('Firestore collectionGroup(oitivas) notice:', firestoreErr);
+          if (onStatusChange) onStatusChange('offline');
+          const cachedItems = getAdminLocalCache();
+          if (cachedItems.length > 0) {
+            onData(sortOitivas([...cachedItems]));
+          }
+          handleFirestoreError(firestoreErr, OperationType.LIST, 'collectionGroup/oitivas');
+          if (onError) onError(firestoreErr);
+        }
+      );
+    } catch (err: any) {
+      console.warn('Erro ao iniciar listener global collectionGroup(oitivas):', err);
+      if (onStatusChange) onStatusChange('offline');
+      if (onError) onError(err);
+    }
+
+    // 3. Listener RTDB global em /users (extrai nomes de usuários + oitivas de cada usuário)
+    try {
+      if (rtdb) {
+        const allUsersRtdbRef = rtdbRef(rtdb, 'users');
+        unsubRTDBUsers = rtdbOnValue(
+          allUsersRtdbRef,
+          (snapshot) => {
+            rtdbOitivasMap.clear();
+            if (snapshot.exists()) {
+              const allUsersVal = snapshot.val();
+              if (allUsersVal && typeof allUsersVal === 'object') {
+                for (const [ownerUid, userNode] of Object.entries(allUsersVal)) {
+                  if (!userNode || typeof userNode !== 'object') continue;
+                  const uData = userNode as any;
+
+                  // Preserva/completa diretório de nomes a partir do RTDB caso ainda não esteja no Firestore
+                  const existingEntry = usersDirectory.get(ownerUid);
+                  if (!existingEntry || !existingEntry.displayName) {
+                    usersDirectory.set(ownerUid, {
+                      displayName: uData.displayName || existingEntry?.displayName || '',
+                      email: uData.email || existingEntry?.email || '',
+                      username: uData.username || existingEntry?.username || ''
+                    });
+                  }
+
+                  if (uData.oitivas && typeof uData.oitivas === 'object') {
+                    for (const [oitivaId, rawOitiva] of Object.entries(uData.oitivas)) {
+                      if (rawOitiva && typeof rawOitiva === 'object') {
+                        const key = `${ownerUid}__${oitivaId}`;
+                        rtdbOitivasMap.set(key, mapRawToOitiva(oitivaId, rawOitiva, ownerUid));
+                      }
+                    }
+                  }
+                }
+              }
+            }
+            if (rtdbOitivasMap.size > 0 && onStatusChange) {
+              onStatusChange('connected');
+            }
+            emitMerged();
+          },
+          (rtdbErr) => {
+            console.warn('RTDB admin global listener notice:', rtdbErr);
+          }
+        );
+      }
+    } catch (rtdbErr) {
+      console.warn('Aviso no listener RTDB global:', rtdbErr);
+    }
+
+    return () => {
+      if (unsubUsersFirestore) unsubUsersFirestore();
+      if (unsubOitivasGroup) unsubOitivasGroup();
+      if (unsubRTDBUsers) unsubRTDBUsers();
+    };
+  },
+
+  /**
    * Migra oitivas salvas no modo não-autenticado/convidado para a conta do usuário
    * Garante que entradas feitas antes de efetuar login em um dispositivo nunca sejam perdidas
    */
@@ -361,10 +698,11 @@ export const oitivaService = {
 
     const sanitized = sanitizePayload(payload);
 
-    // 1. Atualização no cache local deste usuário
+    // 1. Atualização no cache local deste usuário e cache admin
     const current = getLocalCache(targetUid);
     const newItems = sortOitivas([payload, ...current.filter(x => x.id !== newId)]);
     setLocalCache(targetUid, newItems);
+    upsertAdminLocalCache(payload);
 
     // 2. Gravação no Firestore em /users/{uid}/oitivas/{id} com retry robusto
     try {
@@ -391,10 +729,10 @@ export const oitivaService = {
   },
 
   /**
-   * Atualiza oitiva isolada do usuário
+   * Atualiza oitiva no caminho do proprietário (UID) correspondente
    */
   async update(id: string, data: Partial<Omit<Oitiva, 'id'>>, currentUid?: string): Promise<void> {
-    const targetUid = resolveActiveUid(currentUid, data.uid);
+    const targetUid = resolveTargetUidForMutation(currentUid, data.uid);
     const updatePayload = sanitizePayload({
       ...data,
       uid: targetUid,
@@ -403,16 +741,16 @@ export const oitivaService = {
 
     // 1. Atualização no cache local do usuário e verificação preventiva
     const current = getLocalCache(targetUid);
-    let targetExists = current.some(item => item.id === id);
+    const targetExists = current.some(item => item.id === id);
 
     let updated: Oitiva[];
     if (targetExists) {
       updated = current.map(item => item.id === id ? { ...item, ...updatePayload } : item);
     } else {
-      // Se não estava no cache deste UID, busca se existe em outro cache local e transfere com segurança
       updated = [...current, { id, uid: targetUid, ...updatePayload } as Oitiva];
     }
     setLocalCache(targetUid, sortOitivas(updated));
+    upsertAdminLocalCache({ id, uid: targetUid, ...updatePayload });
 
     // 2. Gravação no Firestore com retry robusto
     try {
@@ -447,9 +785,8 @@ export const oitivaService = {
     reason?: string,
     currentUid?: string
   ): Promise<void> {
-    const targetUid = resolveActiveUid(currentUid);
-    const current = getLocalCache(targetUid);
-    const item = current.find(x => x.id === id);
+    const targetUid = resolveTargetUidForMutation(currentUid);
+    const item = await findOitivaRecord(id, targetUid);
 
     const prevDate = item?.date || '';
     const prevTime = item?.time || '';
@@ -463,7 +800,7 @@ export const oitivaService = {
       previousTime: prevTime,
       newTime: newTime,
       reason: reason || 'Remarcação solicitada',
-      performedBy: 'Servidor Policial'
+      performedBy: getCurrentOperatorName()
     };
 
     const existingHistory = Array.isArray(item?.history) ? item.history : [];
@@ -490,9 +827,8 @@ export const oitivaService = {
     currentUid?: string,
     newTime?: string
   ): Promise<void> {
-    const targetUid = resolveActiveUid(currentUid);
-    const current = getLocalCache(targetUid);
-    const item = current.find(x => x.id === id);
+    const targetUid = resolveTargetUidForMutation(currentUid);
+    const item = await findOitivaRecord(id, targetUid);
 
     if (!item || item.date === newDate) {
       return;
@@ -511,7 +847,7 @@ export const oitivaService = {
       previousTime: prevTime,
       newTime: updatedTime,
       reason: 'Movida no calendário (Drag and Drop)',
-      performedBy: 'Servidor Policial'
+      performedBy: getCurrentOperatorName()
     };
 
     const existingHistory = Array.isArray(item.history) ? item.history : [];
@@ -714,7 +1050,7 @@ export const oitivaService = {
     if (!oitivaId || typeof oitivaId !== 'string') {
       throw new Error('ID da oitiva inválido para limpeza de histórico.');
     }
-    const targetUid = resolveActiveUid(currentUid);
+    const targetUid = resolveTargetUidForMutation(currentUid);
 
     // Atualiza estritamente e exclusivamente a oitiva com este ID exato
     await this.update(
@@ -763,14 +1099,14 @@ export const oitivaService = {
   },
 
   /**
-   * Exclui oitiva isolada do usuário com preservação na lixeira e ponto de recuperação
+   * Exclui oitiva do usuário correspondente com preservação na lixeira e ponto de recuperação
    */
   async delete(id: string, currentUid?: string): Promise<void> {
-    const targetUid = resolveActiveUid(currentUid);
+    const targetUid = resolveTargetUidForMutation(currentUid);
 
     // 1. Localiza o item antes de excluir e envia para a lixeira de segurança
     const current = getLocalCache(targetUid);
-    const itemToDelete = current.find(item => item.id === id);
+    const itemToDelete = await findOitivaRecord(id, targetUid);
     if (itemToDelete) {
       try {
         const now = new Date();
@@ -786,7 +1122,7 @@ export const oitivaService = {
           id: `trash_${itemToDelete.id}_${Date.now()}`,
           deletedAt: now.getTime(),
           deletedDateStr: now.toLocaleString('pt-BR'),
-          deletedBy: 'Operador',
+          deletedBy: getCurrentOperatorName(),
           oitiva: itemToDelete
         }, ...trashList].slice(0, 50);
         localStorage.setItem(trashKey, JSON.stringify(trashList));
@@ -795,9 +1131,10 @@ export const oitivaService = {
       }
     }
 
-    // 2. Atualização no cache local
+    // 2. Atualização nos caches locais
     const updated = current.filter(item => item.id !== id);
     setLocalCache(targetUid, updated);
+    removeFromAdminLocalCache(id);
 
     // 3. Exclusão no Firestore com retry robusto
     try {
@@ -836,38 +1173,7 @@ export const oitivaService = {
       if (!snapshot.empty) {
         const items: Oitiva[] = [];
         snapshot.forEach((docSnap) => {
-          const d = docSnap.data();
-          items.push({
-            id: docSnap.id,
-            uid: targetUid,
-            personName: d.personName || 'Sem nome',
-            date: d.date || '',
-            time: d.time || '',
-            procedureNumber: d.procedureNumber || '',
-            procedureType: d.procedureType || '',
-            role: d.role || 'Testemunha',
-            cpf: d.cpf || '',
-            rg: d.rg || '',
-            phone: d.phone || '',
-            email: d.email || '',
-            address: d.address || '',
-            neighborhood: d.neighborhood || '',
-            city: d.city || '',
-            officerName: d.officerName || '',
-            clerkName: d.clerkName || '',
-            modality: d.modality || 'Presencial',
-            locationOrLink: d.locationOrLink || '',
-            status: d.status || 'Agendada',
-            notes: d.notes || '',
-            intimationSent: Boolean(d.intimationSent),
-            googleCalendarEventId: d.googleCalendarEventId || '',
-            googleDriveDocId: d.googleDriveDocId || '',
-            googleDriveDocUrl: d.googleDriveDocUrl || '',
-            lastGmailSentAt: d.lastGmailSentAt || undefined,
-            createdAt: d.createdAt || Date.now(),
-            updatedAt: d.updatedAt || Date.now(),
-            createdBy: d.createdBy || ''
-          });
+          items.push(mapRawToOitiva(docSnap.id, docSnap.data(), targetUid));
         });
         const sorted = sortOitivas(items);
         setLocalCache(targetUid, sorted);
@@ -883,11 +1189,9 @@ export const oitivaService = {
         const snap = await rtdbGet(rtdbRef(rtdb, `users/${targetUid}/oitivas`));
         if (snap.exists()) {
           const val = snap.val();
-          const items: Oitiva[] = Object.entries(val).map(([id, data]: any) => ({
-            ...data,
-            id,
-            uid: targetUid
-          }));
+          const items: Oitiva[] = Object.entries(val).map(([id, data]: any) =>
+            mapRawToOitiva(id, data, targetUid)
+          );
           const sorted = sortOitivas(items);
           setLocalCache(targetUid, sorted);
           return sorted;
@@ -896,5 +1200,84 @@ export const oitivaService = {
     } catch {}
 
     return getLocalCache(targetUid);
+  },
+
+  /**
+   * Carrega TODAS as oitivas de TODOS os usuários (uso exclusivo de Administrador)
+   */
+  async getAllForAdmin(): Promise<Oitiva[]> {
+    const usersDirectory = new Map<string, UserDirectoryEntry>();
+    const mergedMap = new Map<string, Oitiva>();
+
+    try {
+      const [usersSnap, oitivasSnap] = await Promise.all([
+        executeFirestoreWithRetry(() => getDocs(collection(db, 'users')), { operationName: 'adminGetUsers' }),
+        executeFirestoreWithRetry(() => getDocs(collectionGroup(db, 'oitivas')), { operationName: 'adminGetAllOitivas' })
+      ]);
+
+      usersSnap.forEach((uDoc) => {
+        const d = uDoc.data();
+        usersDirectory.set(uDoc.id, {
+          displayName: d.displayName || '',
+          email: d.email || '',
+          username: d.username || ''
+        });
+      });
+
+      oitivasSnap.forEach((docSnap) => {
+        const d = docSnap.data();
+        const ownerFromPath = docSnap.ref.parent?.parent?.id;
+        const ownerUid = (ownerFromPath && ownerFromPath.trim()) || (d.uid && String(d.uid).trim()) || DEFAULT_SHARED_GUEST_UID;
+        const key = `${ownerUid}__${docSnap.id}`;
+        mergedMap.set(key, mapRawToOitiva(docSnap.id, d, ownerUid));
+      });
+    } catch (err: any) {
+      handleFirestoreError(err, OperationType.LIST, 'collectionGroup/oitivas');
+    }
+
+    try {
+      if (rtdb) {
+        const snap = await rtdbGet(rtdbRef(rtdb, 'users'));
+        if (snap.exists()) {
+          const val = snap.val();
+          if (val && typeof val === 'object') {
+            for (const [ownerUid, userNode] of Object.entries(val)) {
+              if (!userNode || typeof userNode !== 'object') continue;
+              const uData = userNode as any;
+              const existingEntry = usersDirectory.get(ownerUid);
+              if (!existingEntry || !existingEntry.displayName) {
+                usersDirectory.set(ownerUid, {
+                  displayName: uData.displayName || existingEntry?.displayName || '',
+                  email: uData.email || existingEntry?.email || '',
+                  username: uData.username || existingEntry?.username || ''
+                });
+              }
+              if (uData.oitivas && typeof uData.oitivas === 'object') {
+                for (const [oitivaId, rawOitiva] of Object.entries(uData.oitivas)) {
+                  if (rawOitiva && typeof rawOitiva === 'object') {
+                    const key = `${ownerUid}__${oitivaId}`;
+                    if (!mergedMap.has(key)) {
+                      mergedMap.set(key, mapRawToOitiva(oitivaId, rawOitiva, ownerUid));
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    } catch {}
+
+    if (mergedMap.size > 0) {
+      const enriched = Array.from(mergedMap.values()).map((item) => ({
+        ...item,
+        createdBy: resolveCreatorFullNameFromDirectory(item, usersDirectory)
+      }));
+      const sorted = sortOitivas(enriched);
+      setAdminLocalCache(sorted);
+      return sorted;
+    }
+
+    return getAdminLocalCache();
   }
 };

@@ -47,6 +47,7 @@ interface NavbarProps {
   onOpenHolidaysModal?: () => void;
   onExportBackup?: () => void;
   isAdmin?: boolean;
+  isViewer?: boolean;
   hasWorkspaceToken: boolean;
   syncStatus?: 'connected' | 'syncing' | 'offline';
   user: UserProfile | null;
@@ -69,6 +70,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenHolidaysModal,
   onExportBackup,
   isAdmin = false,
+  isViewer = false,
   hasWorkspaceToken,
   syncStatus = 'connected',
   user,
@@ -189,15 +191,17 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
 
               {/* + Nova Oitiva Button */}
-              <button
-                type="button"
-                id="mobile-btn-nova-oitiva"
-                onClick={onOpenNewModal}
-                className="flex items-center gap-1 px-2.5 py-1.5 bg-gradient-to-r from-purple-600 to-indigo-600 active:from-purple-500 active:to-indigo-500 text-white border-2 border-purple-300/80 rounded-xl text-xs font-black shadow-md shadow-purple-950/80 active:scale-95 transition-all"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Nova</span>
-              </button>
+              {!isViewer && (
+                <button
+                  type="button"
+                  id="mobile-btn-nova-oitiva"
+                  onClick={onOpenNewModal}
+                  className="flex items-center gap-1 px-2.5 py-1.5 bg-gradient-to-r from-purple-600 to-indigo-600 active:from-purple-500 active:to-indigo-500 text-white border-2 border-purple-300/80 rounded-xl text-xs font-black shadow-md shadow-purple-950/80 active:scale-95 transition-all"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Nova</span>
+                </button>
+              )}
 
               {/* Hamburger Menu Button (Opens Full-Screen Drawer) */}
               <button
@@ -436,11 +440,17 @@ export const Navbar: React.FC<NavbarProps> = ({
                           }`}>
                             {user.displayName || 'Servidor'}
                           </p>
-                          {(user.role === 'admin' || user.isAdmin) && (
+                          {(user.role === 'admin' || user.isAdmin) ? (
                             <span className={`px-1 py-0.2 rounded text-[8px] font-black border ${
                               isDark ? 'bg-amber-950 text-amber-200 border-amber-400' : 'bg-amber-100 text-amber-950 border-amber-400'
                             }`}>
                               ADMIN
+                            </span>
+                          ) : (isViewer || user.role === 'viewer') && (
+                            <span className={`px-1 py-0.2 rounded text-[8px] font-black border ${
+                              isDark ? 'bg-sky-950 text-sky-200 border-sky-400' : 'bg-sky-100 text-sky-950 border-sky-400'
+                            }`}>
+                              VISUALIZADOR
                             </span>
                           )}
                         </div>
@@ -552,19 +562,21 @@ export const Navbar: React.FC<NavbarProps> = ({
               {/* Col 2: Action Buttons Group */}
               <div className="flex items-center gap-2">
                 {/* Google Workspace Button */}
-                <button
-                  id="google-workspace-nav-btn"
-                  onClick={onOpenWorkspaceModal}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 border-2 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-sm ${
-                    isDark 
-                      ? 'bg-[#171228] hover:bg-purple-900/60 text-purple-200 hover:text-white border-purple-600/70 hover:border-purple-400' 
-                      : 'bg-white hover:bg-slate-100 text-slate-800 border-slate-300'
-                  }`}
-                  title="Google Workspace (Drive, Gmail, Agenda)"
-                >
-                  <span className={`w-2 h-2 rounded-full ${hasWorkspaceToken ? 'bg-emerald-500' : 'bg-amber-500'}`}></span>
-                  <span>Workspace</span>
-                </button>
+                {!isViewer && (
+                  <button
+                    id="google-workspace-nav-btn"
+                    onClick={onOpenWorkspaceModal}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 border-2 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-sm ${
+                      isDark 
+                        ? 'bg-[#171228] hover:bg-purple-900/60 text-purple-200 hover:text-white border-purple-600/70 hover:border-purple-400' 
+                        : 'bg-white hover:bg-slate-100 text-slate-800 border-slate-300'
+                    }`}
+                    title="Google Workspace (Drive, Gmail, Agenda)"
+                  >
+                    <span className={`w-2 h-2 rounded-full ${hasWorkspaceToken ? 'bg-emerald-500' : 'bg-amber-500'}`}></span>
+                    <span>Workspace</span>
+                  </button>
+                )}
 
                 {/* Delegados & Oficiais Button */}
                 {onOpenDelegadosModal && (
@@ -584,7 +596,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 )}
 
                 {/* Admin Feriados Button */}
-                {isAdmin && onOpenHolidaysModal && (
+                {isAdmin && !isViewer && onOpenHolidaysModal && (
                   <button
                     id="admin-holidays-nav-btn"
                     onClick={onOpenHolidaysModal}
@@ -616,7 +628,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </button>
 
                 {/* Exportar Backup Button */}
-                {onExportBackup && (
+                {!isViewer && onExportBackup && (
                   <button
                     id="export-backup-nav-btn"
                     onClick={onExportBackup}
@@ -633,14 +645,16 @@ export const Navbar: React.FC<NavbarProps> = ({
                 )}
 
                 {/* Nova Oitiva Button */}
-                <button
-                  id="header-new-oitiva-btn"
-                  onClick={onOpenNewModal}
-                  className="flex items-center gap-1.5 px-4 py-1.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-xl text-xs font-black shadow-md shadow-purple-950/80 border-2 border-purple-300/80 transition-all cursor-pointer"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>Nova Oitiva</span>
-                </button>
+                {!isViewer && (
+                  <button
+                    id="header-new-oitiva-btn"
+                    onClick={onOpenNewModal}
+                    className="flex items-center gap-1.5 px-4 py-1.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-xl text-xs font-black shadow-md shadow-purple-950/80 border-2 border-purple-300/80 transition-all cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Nova Oitiva</span>
+                  </button>
+                )}
               </div>
 
             </div>
@@ -823,11 +837,17 @@ export const Navbar: React.FC<NavbarProps> = ({
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <p className={`text-sm font-black truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>{user.displayName || 'Servidor Policial'}</p>
-                          {(user.role === 'admin' || user.isAdmin) && (
+                          {(user.role === 'admin' || user.isAdmin) ? (
                             <span className={`px-1.5 py-0.5 border rounded-md text-[9px] font-black ${
                               isDark ? 'bg-amber-950 text-amber-200 border-amber-400' : 'bg-amber-100 text-amber-950 border-amber-300'
                             }`}>
                               ADMIN
+                            </span>
+                          ) : (isViewer || user.role === 'viewer') && (
+                            <span className={`px-1.5 py-0.5 border rounded-md text-[9px] font-black ${
+                              isDark ? 'bg-sky-950 text-sky-200 border-sky-400' : 'bg-sky-100 text-sky-950 border-sky-300'
+                            }`}>
+                              VISUALIZADOR
                             </span>
                           )}
                         </div>
@@ -1063,7 +1083,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
                 <div className="space-y-2">
                   {/* Feriados & Fins de Semana */}
-                  {onOpenHolidaysModal && (
+                  {!isViewer && onOpenHolidaysModal && (
                     <button
                       type="button"
                       onClick={() => {
@@ -1132,81 +1152,83 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
 
               {/* SECTION 3: BACKUP & DADOS */}
-              <div className="space-y-2">
-                <span className={`text-[11px] font-black uppercase tracking-wider px-1 flex items-center gap-1.5 ${
-                  isDark ? 'text-purple-300' : 'text-purple-950'
-                }`}>
-                  <Database className="w-3.5 h-3.5 text-blue-500" />
-                  <span>Backup & Sincronização</span>
-                </span>
-
+              {!isViewer && (
                 <div className="space-y-2">
-                  {/* Exportar Backup JSON */}
-                  {onExportBackup && (
+                  <span className={`text-[11px] font-black uppercase tracking-wider px-1 flex items-center gap-1.5 ${
+                    isDark ? 'text-purple-300' : 'text-purple-950'
+                  }`}>
+                    <Database className="w-3.5 h-3.5 text-blue-500" />
+                    <span>Backup & Sincronização</span>
+                  </span>
+
+                  <div className="space-y-2">
+                    {/* Exportar Backup JSON */}
+                    {onExportBackup && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsMobileDrawerOpen(false);
+                          onExportBackup();
+                        }}
+                        className={`w-full flex items-center justify-between p-3 border-2 rounded-2xl text-left transition-all active:scale-98 shadow-md ${
+                          isDark ? 'bg-[#0d1b38] hover:bg-[#132752] border-blue-500/80' : 'bg-blue-50 hover:bg-blue-100 border-blue-200'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className={`w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 ${
+                            isDark ? 'bg-blue-950 border-blue-400/80 text-blue-300' : 'bg-blue-100 border-blue-300 text-blue-700'
+                          }`}>
+                            <Download className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <h4 className={`text-xs font-black ${isDark ? 'text-blue-100' : 'text-blue-950'}`}>Exportar Backup Completo</h4>
+                            <p className={`text-[10px] leading-tight mt-0.5 ${isDark ? 'text-blue-300/80' : 'text-blue-800'}`}>
+                              Download de segurança em JSON com todas as oitivas cadastradas
+                            </p>
+                          </div>
+                        </div>
+                        <ChevronRight className={`w-4 h-4 shrink-0 ${isDark ? 'text-blue-400' : 'text-blue-600'}`} />
+                      </button>
+                    )}
+
+                    {/* Google Workspace */}
                     <button
                       type="button"
                       onClick={() => {
                         setIsMobileDrawerOpen(false);
-                        onExportBackup();
+                        onOpenWorkspaceModal();
                       }}
                       className={`w-full flex items-center justify-between p-3 border-2 rounded-2xl text-left transition-all active:scale-98 shadow-md ${
-                        isDark ? 'bg-[#0d1b38] hover:bg-[#132752] border-blue-500/80' : 'bg-blue-50 hover:bg-blue-100 border-blue-200'
+                        isDark ? 'bg-[#15112e] hover:bg-[#201844] border-purple-600/70' : 'bg-slate-50 hover:bg-slate-100 border-slate-300'
                       }`}
                     >
                       <div className="flex items-center gap-3">
                         <div className={`w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 ${
-                          isDark ? 'bg-blue-950 border-blue-400/80 text-blue-300' : 'bg-blue-100 border-blue-300 text-blue-700'
+                          isDark ? 'bg-purple-950 border-purple-400/80 text-purple-200' : 'bg-slate-200 border-slate-300 text-slate-700'
                         }`}>
-                          <Download className="w-4 h-4" />
+                          <span className={`w-3 h-3 rounded-full ${hasWorkspaceToken ? 'bg-emerald-500' : 'bg-amber-500'}`} />
                         </div>
                         <div>
-                          <h4 className={`text-xs font-black ${isDark ? 'text-blue-100' : 'text-blue-950'}`}>Exportar Backup Completo</h4>
-                          <p className={`text-[10px] leading-tight mt-0.5 ${isDark ? 'text-blue-300/80' : 'text-blue-800'}`}>
-                            Download de segurança em JSON com todas as oitivas cadastradas
+                          <div className="flex items-center gap-1.5">
+                            <h4 className={`text-xs font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>Google Workspace</h4>
+                            <span className={`text-[9px] font-black px-1.5 py-0.2 rounded ${
+                              hasWorkspaceToken 
+                                ? isDark ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/50' : 'bg-emerald-100 text-emerald-950 border border-emerald-300'
+                                : isDark ? 'bg-amber-950 text-amber-300 border border-amber-500/50' : 'bg-amber-100 text-amber-950 border border-amber-300'
+                            }`}>
+                              {hasWorkspaceToken ? 'Conectado' : 'Configurar'}
+                            </span>
+                          </div>
+                          <p className={`text-[10px] leading-tight mt-0.5 ${isDark ? 'text-purple-300/80' : 'text-slate-600'}`}>
+                            Google Agenda, Drive e videoconferências
                           </p>
                         </div>
                       </div>
-                      <ChevronRight className={`w-4 h-4 shrink-0 ${isDark ? 'text-blue-400' : 'text-blue-600'}`} />
+                      <ChevronRight className={`w-4 h-4 shrink-0 ${isDark ? 'text-purple-400' : 'text-slate-600'}`} />
                     </button>
-                  )}
-
-                  {/* Google Workspace */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsMobileDrawerOpen(false);
-                      onOpenWorkspaceModal();
-                    }}
-                    className={`w-full flex items-center justify-between p-3 border-2 rounded-2xl text-left transition-all active:scale-98 shadow-md ${
-                      isDark ? 'bg-[#15112e] hover:bg-[#201844] border-purple-600/70' : 'bg-slate-50 hover:bg-slate-100 border-slate-300'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className={`w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 ${
-                        isDark ? 'bg-purple-950 border-purple-400/80 text-purple-200' : 'bg-slate-200 border-slate-300 text-slate-700'
-                      }`}>
-                        <span className={`w-3 h-3 rounded-full ${hasWorkspaceToken ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-1.5">
-                          <h4 className={`text-xs font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>Google Workspace</h4>
-                          <span className={`text-[9px] font-black px-1.5 py-0.2 rounded ${
-                            hasWorkspaceToken 
-                              ? isDark ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/50' : 'bg-emerald-100 text-emerald-950 border border-emerald-300'
-                              : isDark ? 'bg-amber-950 text-amber-300 border border-amber-500/50' : 'bg-amber-100 text-amber-950 border border-amber-300'
-                          }`}>
-                            {hasWorkspaceToken ? 'Conectado' : 'Configurar'}
-                          </span>
-                        </div>
-                        <p className={`text-[10px] leading-tight mt-0.5 ${isDark ? 'text-purple-300/80' : 'text-slate-600'}`}>
-                          Google Agenda, Drive e videoconferências
-                        </p>
-                      </div>
-                    </div>
-                    <ChevronRight className={`w-4 h-4 shrink-0 ${isDark ? 'text-purple-400' : 'text-slate-600'}`} />
-                  </button>
+                  </div>
                 </div>
-              </div>
+              )}
 
               {/* SECTION 4: IMPRESSÃO & RELATÓRIOS */}
               <div className="space-y-2">
