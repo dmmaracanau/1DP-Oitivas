@@ -19,6 +19,8 @@ import { SwipeableOitivaCard } from './SwipeableOitivaCard';
 import { useSwipeGesture } from '../utils/useSwipeGesture';
 import { hapticSelection, hapticSwipe, hapticStatusChange, hapticToggle } from '../utils/haptics';
 import { useTheme } from '../context/ThemeContext';
+import { MonthYearPicker } from './MonthYearPicker';
+import { setGlobalTooltipDragActive } from '../utils/tooltipDragGuard';
 
 const cycleHearingStatus = (current: HearingStatus): HearingStatus => {
   const cycle: HearingStatus[] = ['Agendada', 'Realizada', 'Remarcada', 'Não Compareceu', 'Cancelada'];
@@ -126,7 +128,14 @@ export const CalendarWeekView: React.FC<CalendarWeekViewProps> = ({
             </div>
             <div>
               <h2 className={`text-lg sm:text-xl font-black tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                Semana de {format(start, "dd 'de' MMMM", { locale: ptBR })} a {format(end, "dd 'de' MMMM", { locale: ptBR })}
+                <MonthYearPicker
+                  buttonId="week-month-picker-btn"
+                  currentDate={currentDate}
+                  onSelectDate={onDateChange}
+                  oitivas={oitivas}
+                  label={`Semana de ${format(start, "dd 'de' MMMM", { locale: ptBR })} a ${format(end, "dd 'de' MMMM", { locale: ptBR })}`}
+                  triggerClassName="font-black text-lg sm:text-xl"
+                />
               </h2>
               <p className={`text-[11px] sm:text-xs font-medium ${isDark ? 'text-purple-300' : 'text-slate-600'}`}>
                 Visão Semanal • Pautas, Feriados e Fins de Semana
@@ -232,6 +241,7 @@ export const CalendarWeekView: React.FC<CalendarWeekViewProps> = ({
                   e.preventDefault();
                   setDragOverDay(null);
                   setDraggedOitivaId(null);
+                  setGlobalTooltipDragActive(false);
                   const oitivaId = e.dataTransfer.getData('text/plain');
                   const dragged = oitivas.find(o => o.id === oitivaId);
                   if (oitivaId && onMoveOitivaDate && (!canEditOitiva || !dragged || canEditOitiva(dragged))) {
@@ -319,6 +329,7 @@ export const CalendarWeekView: React.FC<CalendarWeekViewProps> = ({
                         dateStr={dayStr}
                         isAdmin={isAdmin}
                         onOpenHolidaysModal={onOpenHolidaysModal}
+                        disabled={draggedOitivaId !== null}
                       >
                         <div
                           onClick={() => {
@@ -439,6 +450,7 @@ export const CalendarWeekView: React.FC<CalendarWeekViewProps> = ({
                               onToggleIntimationSent={isCardReadOnly ? undefined : onToggleIntimationSent}
                               onOpenWhatsApp={isCardReadOnly ? undefined : onOpenWhatsApp}
                               readOnly={isCardReadOnly}
+                              disabled={draggedOitivaId !== null}
                             >
                               <div
                                 draggable={!isCardReadOnly}
@@ -446,11 +458,13 @@ export const CalendarWeekView: React.FC<CalendarWeekViewProps> = ({
                                   if (isCardReadOnly) return;
                                   e.dataTransfer.setData('text/plain', oitiva.id);
                                   e.dataTransfer.effectAllowed = 'move';
+                                  setGlobalTooltipDragActive(true);
                                   setDraggedOitivaId(oitiva.id);
                                 }}
                                 onDragEnd={() => {
                                   setDraggedOitivaId(null);
                                   setDragOverDay(null);
+                                  setGlobalTooltipDragActive(false);
                                 }}
                                 onClick={(e) => {
                                   e.stopPropagation();

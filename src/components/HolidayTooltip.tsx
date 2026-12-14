@@ -13,6 +13,7 @@ import {
 import { CalendarSpecialDate } from '../types/oitiva';
 import { formatDateBR } from '../utils/formatters';
 import { useTheme } from '../context/ThemeContext';
+import { isGlobalTooltipDragActive, subscribeToGlobalTooltipDrag } from '../utils/tooltipDragGuard';
 
 interface HolidayTooltipProps {
   specialDate: CalendarSpecialDate;
@@ -33,6 +34,7 @@ export const HolidayTooltip: React.FC<HolidayTooltipProps> = ({
 }) => {
   const { isDark } = useTheme();
   const [isOpen, setIsOpen] = useState(false);
+  const [isDraggingGlobal, setIsDraggingGlobal] = useState<boolean>(() => isGlobalTooltipDragActive());
   const [coords, setCoords] = useState<{ top?: number; bottom?: number; left: number; placement: 'top' | 'bottom' }>({
     left: 0,
     placement: 'bottom'
@@ -41,6 +43,17 @@ export const HolidayTooltip: React.FC<HolidayTooltipProps> = ({
   const triggerRef = useRef<HTMLDivElement>(null);
   const enterTimerRef = useRef<any>(null);
   const leaveTimerRef = useRef<any>(null);
+
+  const clearTimers = () => {
+    if (enterTimerRef.current) {
+      clearTimeout(enterTimerRef.current);
+      enterTimerRef.current = null;
+    }
+    if (leaveTimerRef.current) {
+      clearTimeout(leaveTimerRef.current);
+      leaveTimerRef.current = null;
+    }
+  };
 
   const TOOLTIP_WIDTH = 340;
 
@@ -74,12 +87,13 @@ export const HolidayTooltip: React.FC<HolidayTooltipProps> = ({
   };
 
   const handleMouseEnter = () => {
-    if (disabled) return;
+    if (disabled || isGlobalTooltipDragActive()) return;
     if (leaveTimerRef.current) {
       clearTimeout(leaveTimerRef.current);
       leaveTimerRef.current = null;
     }
     enterTimerRef.current = setTimeout(() => {
+      if (disabled || isGlobalTooltipDragActive()) return;
       updatePosition();
       setIsOpen(true);
     }, 140);
@@ -126,9 +140,26 @@ export const HolidayTooltip: React.FC<HolidayTooltipProps> = ({
   }, [isOpen]);
 
   useEffect(() => {
+    const unsubscribe = subscribeToGlobalTooltipDrag((dragging) => {
+      setIsDraggingGlobal(dragging);
+      if (dragging) {
+        clearTimers();
+        setIsOpen(false);
+      }
+    });
+    return unsubscribe;
+  }, []);
+
+  useEffect(() => {
+    if (disabled || isDraggingGlobal) {
+      clearTimers();
+      setIsOpen(false);
+    }
+  }, [disabled, isDraggingGlobal]);
+
+  useEffect(() => {
     return () => {
-      if (enterTimerRef.current) clearTimeout(enterTimerRef.current);
-      if (leaveTimerRef.current) clearTimeout(leaveTimerRef.current);
+      clearTimers();
     };
   }, []);
 
@@ -170,7 +201,7 @@ export const HolidayTooltip: React.FC<HolidayTooltipProps> = ({
     >
       {children}
 
-      {isOpen && typeof document !== 'undefined' && createPortal(
+      {isOpen && !disabled && !isDraggingGlobal && typeof document !== 'undefined' && createPortal(
         <div
           onMouseEnter={handleTooltipMouseEnter}
           onMouseLeave={handleTooltipMouseLeave}

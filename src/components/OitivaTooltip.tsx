@@ -21,6 +21,11 @@ import {
 import { Oitiva, HearingStatus } from '../types/oitiva';
 import { formatDateBR, formatPhone, getRoleBadgeClasses, getCreatorFullName } from '../utils/formatters';
 import { useTheme } from '../context/ThemeContext';
+import {
+  isGlobalTooltipDragActive,
+  setGlobalTooltipDragActive,
+  subscribeToGlobalTooltipDrag
+} from '../utils/tooltipDragGuard';
 
 interface OitivaTooltipProps {
   oitiva: Oitiva;
@@ -119,11 +124,24 @@ export const OitivaTooltip: React.FC<OitivaTooltipProps> = ({
     placement: 'right'
   });
   const [statusChanging, setStatusChanging] = useState<HearingStatus | null>(null);
+  const [isDraggingGlobal, setIsDraggingGlobal] = useState<boolean>(() => isGlobalTooltipDragActive());
 
   const triggerRef = useRef<HTMLDivElement>(null);
   const tooltipRef = useRef<HTMLDivElement>(null);
   const enterTimerRef = useRef<any>(null);
   const leaveTimerRef = useRef<any>(null);
+  const isPressedRef = useRef(false);
+
+  const clearTimers = () => {
+    if (enterTimerRef.current) {
+      clearTimeout(enterTimerRef.current);
+      enterTimerRef.current = null;
+    }
+    if (leaveTimerRef.current) {
+      clearTimeout(leaveTimerRef.current);
+      leaveTimerRef.current = null;
+    }
+  };
 
   const TOOLTIP_WIDTH = 340;
   const ESTIMATED_HEIGHT = 370;
@@ -188,7 +206,7 @@ export const OitivaTooltip: React.FC<OitivaTooltipProps> = ({
   };
 
   const handleMouseEnter = () => {
-    if (disabled) return;
+    if (disabled || isGlobalTooltipDragActive() || isPressedRef.current) return;
     if (leaveTimerRef.current) {
       clearTimeout(leaveTimerRef.current);
       leaveTimerRef.current = null;
@@ -199,6 +217,7 @@ export const OitivaTooltip: React.FC<OitivaTooltipProps> = ({
     const delay = isWarmHover ? 20 : 140;
 
     enterTimerRef.current = setTimeout(() => {
+      if (disabled || isGlobalTooltipDragActive() || isPressedRef.current) return;
       const pos = calculateSmartPosition();
       setCoords(pos);
       setIsOpen(true);
@@ -214,6 +233,19 @@ export const OitivaTooltip: React.FC<OitivaTooltipProps> = ({
       setIsOpen(false);
       globalLastTooltipCloseTime = Date.now();
     }, 140); // 140ms é ágil o suficiente para não travar a tela e dar tempo de transitar para a tooltip
+  };
+
+  const handleTriggerMouseDownCapture = () => {
+    isPressedRef.current = true;
+    clearTimers();
+    setIsOpen(false);
+  };
+
+  const handleTriggerDragStartCapture = () => {
+    isPressedRef.current = false;
+    clearTimers();
+    setIsOpen(false);
+    setGlobalTooltipDragActive(true);
   };
 
   const handleTooltipMouseEnter = () => {
@@ -249,10 +281,42 @@ export const OitivaTooltip: React.FC<OitivaTooltipProps> = ({
     };
   }, [isOpen]);
 
+  // Inscreve no estado global de arrasto (drag-and-drop) e limpa estado de pressionamento
+  useEffect(() => {
+    const unsubscribe = subscribeToGlobalTooltipDrag((dragging) => {
+      setIsDraggingGlobal(dragging);
+      if (dragging) {
+        isPressedRef.current = false;
+        clearTimers();
+        setIsOpen(false);
+      }
+    });
+
+    const handleGlobalMouseUp = () => {
+      isPressedRef.current = false;
+    };
+
+    window.addEventListener('mouseup', handleGlobalMouseUp, true);
+    window.addEventListener('dragend', handleGlobalMouseUp, true);
+
+    return () => {
+      unsubscribe();
+      window.removeEventListener('mouseup', handleGlobalMouseUp, true);
+      window.removeEventListener('dragend', handleGlobalMouseUp, true);
+    };
+  }, []);
+
+  // Fecha imediatamente se disabled ou arrasto global ficar ativo
+  useEffect(() => {
+    if (disabled || isDraggingGlobal) {
+      clearTimers();
+      setIsOpen(false);
+    }
+  }, [disabled, isDraggingGlobal]);
+
   useEffect(() => {
     return () => {
-      if (enterTimerRef.current) clearTimeout(enterTimerRef.current);
-      if (leaveTimerRef.current) clearTimeout(leaveTimerRef.current);
+      clearTimers();
     };
   }, []);
 
@@ -280,11 +344,13 @@ export const OitivaTooltip: React.FC<OitivaTooltipProps> = ({
       ref={triggerRef}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
+      onMouseDownCapture={handleTriggerMouseDownCapture}
+      onDragStartCapture={handleTriggerDragStartCapture}
       className="inline-block w-full relative"
     >
       {children}
 
-      {isOpen && typeof document !== 'undefined' && createPortal(
+      {isOpen && !disabled && !isDraggingGlobal && typeof document !== 'undefined' && createPortal(
         <div
           ref={tooltipRef}
           onMouseEnter={handleTooltipMouseEnter}

@@ -25,6 +25,7 @@ import { SwipeableOitivaCard } from './SwipeableOitivaCard';
 import { useSwipeGesture } from '../utils/useSwipeGesture';
 import { hapticSelection, hapticSwipe, hapticToggle } from '../utils/haptics';
 import { useTheme } from '../context/ThemeContext';
+import { MonthYearPicker } from './MonthYearPicker';
 
 interface CalendarDayViewProps {
   oitivas: Oitiva[];
@@ -125,7 +126,14 @@ export const CalendarDayView: React.FC<CalendarDayViewProps> = ({
                 <h2 className={`text-xl sm:text-2xl font-black tracking-tight capitalize ${
                   isDark ? 'text-white' : 'text-slate-900'
                 }`}>
-                  {format(currentDate, "EEEE, dd 'de' MMMM 'de' yyyy", { locale: ptBR })}
+                  <MonthYearPicker
+                    buttonId="day-month-picker-btn"
+                    currentDate={currentDate}
+                    onSelectDate={onDateChange}
+                    oitivas={oitivas}
+                    label={format(currentDate, "EEEE, dd 'de' MMMM 'de' yyyy", { locale: ptBR })}
+                    triggerClassName="capitalize font-black text-xl sm:text-2xl"
+                  />
                 </h2>
                 {isWeekendDay && (
                   <span className={`text-[10px] font-black px-2 py-0.5 rounded-md uppercase tracking-wider ${

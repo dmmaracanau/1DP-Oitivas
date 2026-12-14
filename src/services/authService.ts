@@ -1112,6 +1112,9 @@ export const authService = {
           phone: data.phone || '',
           department: data.department || 'Cartório de Oitivas',
           authProvider: data.authProvider || 'password',
+          preferredTheme: data.preferredTheme === 'light' || data.preferredTheme === 'dark' ? data.preferredTheme : undefined,
+          defaultDelegadoId: data.defaultDelegadoId,
+          delegados: Array.isArray(data.delegados) ? data.delegados : undefined,
           createdAt: data.createdAt,
           updatedAt: data.updatedAt
         });
@@ -1147,6 +1150,9 @@ export const authService = {
           phone: data.phone || '',
           department: data.department || 'Cartório de Oitivas',
           authProvider: data.authProvider || 'password',
+          preferredTheme: data.preferredTheme === 'light' || data.preferredTheme === 'dark' ? data.preferredTheme : undefined,
+          defaultDelegadoId: data.defaultDelegadoId,
+          delegados: Array.isArray(data.delegados) ? data.delegados : undefined,
           createdAt: data.createdAt,
           updatedAt: data.updatedAt
         });
@@ -1163,19 +1169,25 @@ export const authService = {
     email: string;
     displayName: string;
     password: string;
-    role?: 'admin' | 'user' | string;
+    role?: 'admin' | 'viewer' | 'user' | string;
     isAdmin?: boolean;
     cargo?: string;
     unitName?: string;
     phone?: string;
     department?: string;
     registrationNumber?: string;
+    institutionalEmail?: string;
+    photoURL?: string | null;
+    preferredTheme?: 'dark' | 'light';
   }): Promise<UserProfile> {
     if (!userData.username?.trim() || !userData.email?.trim() || !userData.password) {
       throw new Error("Nome de usuário, e-mail e senha são obrigatórios.");
     }
 
     const cleanUsername = userData.username.trim().toLowerCase().replace(/[^a-z0-9_.]/g, '');
+    if (!cleanUsername) {
+      throw new Error("Nome de usuário inválido.");
+    }
     const cleanEmail = userData.email.trim().toLowerCase();
     const cleanDisplayName = userData.displayName?.trim() || cleanUsername;
     const isAdmin = Boolean(userData.isAdmin || userData.role === 'admin');
@@ -1207,6 +1219,7 @@ export const authService = {
       username: cleanUsername,
       email: cleanEmail,
       displayName: cleanDisplayName,
+      photoURL: userData.photoURL?.trim() || null,
       role: targetRole,
       isAdmin: isAdmin,
       cargo: userData.cargo?.trim() || (
@@ -1217,22 +1230,29 @@ export const authService = {
             : 'Inspetor(a) de Polícia'
       ),
       registrationNumber: userData.registrationNumber?.trim() || '',
-      institutionalEmail: cleanEmail.includes('policia') ? cleanEmail : '',
+      institutionalEmail: userData.institutionalEmail?.trim() || (cleanEmail.includes('policia') ? cleanEmail : ''),
       unitName: userData.unitName?.trim() || '1ª Delegacia Metropolitana de Maracanaú',
       phone: userData.phone?.trim() || '(85) 3101-2830',
       department: userData.department?.trim() || 'Cartório de Oitivas',
       authProvider: 'password',
+      preferredTheme: userData.preferredTheme === 'light' || userData.preferredTheme === 'dark' ? userData.preferredTheme : undefined,
       createdAt: Date.now(),
       updatedAt: Date.now()
     };
 
+    const storagePayload = sanitizeData({
+      ...profile,
+      photoURL: userData.photoURL?.trim() || '',
+      passwordHash: pHash
+    });
+
     // Salva no Firestore
     const userRef = doc(db, USERS_COLLECTION, targetUid);
-    await setDoc(userRef, sanitizeData({ ...profile, passwordHash: pHash }));
+    await setDoc(userRef, storagePayload);
 
     // Salva no RTDB
     if (rtdb) {
-      await rtdbSet(rtdbRef(rtdb, `users/${targetUid}`), sanitizeData({ ...profile, passwordHash: pHash }));
+      await rtdbSet(rtdbRef(rtdb, `users/${targetUid}`), storagePayload);
     }
 
     return profile;
@@ -1254,30 +1274,89 @@ export const authService = {
     }
 
     const existing = snap.data() as UserProfile & { passwordHash?: string };
-    const resolvedRole = updates.role
-      ? updates.role
-      : (updates.isAdmin === true
+    const { newPassword, ...safeUpdates } = updates;
+
+    let normalizedUsername = existing.username || targetUid;
+    if (safeUpdates.username !== undefined) {
+      const cleaned = (safeUpdates.username || '').trim().toLowerCase().replace(/[^a-z0-9_.]/g, '');
+      if (!cleaned) {
+        throw new Error("O nome de usuário de login não pode ficar vazio.");
+      }
+      const uQuery = query(collection(db, USERS_COLLECTION), where('username', '==', cleaned));
+      const uSnap = await getDocs(uQuery);
+      const conflict = uSnap.docs.find((d) => d.id !== targetUid);
+      if (conflict) {
+        throw new Error(`O nome de usuário "@${cleaned}" já está em uso por outro cadastro.`);
+      }
+      normalizedUsername = cleaned;
+    }
+
+    let normalizedEmail = existing.email || '';
+    if (safeUpdates.email !== undefined) {
+      const cleanedEmail = (safeUpdates.email || '').trim().toLowerCase();
+      if (cleanedEmail) {
+        const eQuery = query(collection(db, USERS_COLLECTION), where('email', '==', cleanedEmail));
+        const eSnap = await getDocs(eQuery);
+        const conflict = eSnap.docs.find((d) => d.id !== targetUid);
+        if (conflict) {
+          throw new Error(`O e-mail "${cleanedEmail}" já está em uso por outro cadastro.`);
+        }
+      }
+      normalizedEmail = cleanedEmail;
+    }
+
+    const resolvedRole = safeUpdates.role
+      ? safeUpdates.role
+      : (safeUpdates.isAdmin === true
           ? 'admin'
-          : (updates.isAdmin === false && existing.role === 'admin'
+          : (safeUpdates.isAdmin === false && existing.role === 'admin'
               ? 'user'
               : (existing.role || (existing.isAdmin ? 'admin' : 'user'))));
-    const isAdmin = resolvedRole === 'admin' || updates.isAdmin === true;
+    const isAdmin = resolvedRole === 'admin' || safeUpdates.isAdmin === true;
     const finalRole = isAdmin ? 'admin' : (resolvedRole === 'viewer' ? 'viewer' : 'user');
+
+    const resolvedPhoto =
+      safeUpdates.photoURL !== undefined
+        ? (safeUpdates.photoURL ? safeUpdates.photoURL.trim() : '')
+        : (existing.photoURL || '');
+
+    const resolvedTheme =
+      safeUpdates.preferredTheme === 'dark' || safeUpdates.preferredTheme === 'light'
+        ? safeUpdates.preferredTheme
+        : existing.preferredTheme;
 
     const merged: UserProfile = {
       ...existing,
-      ...updates,
+      ...safeUpdates,
       uid: targetUid,
+      username: normalizedUsername,
+      email: normalizedEmail || null,
+      displayName: (safeUpdates.displayName !== undefined ? safeUpdates.displayName : existing.displayName)?.trim() || normalizedUsername,
+      photoURL: resolvedPhoto || null,
+      cargo: safeUpdates.cargo !== undefined ? safeUpdates.cargo?.trim() || '' : (existing.cargo || ''),
+      registrationNumber: safeUpdates.registrationNumber !== undefined ? safeUpdates.registrationNumber?.trim() || '' : (existing.registrationNumber || ''),
+      institutionalEmail: safeUpdates.institutionalEmail !== undefined ? safeUpdates.institutionalEmail?.trim() || '' : (existing.institutionalEmail || ''),
+      unitName: safeUpdates.unitName !== undefined ? safeUpdates.unitName?.trim() || '' : (existing.unitName || ''),
+      phone: safeUpdates.phone !== undefined ? safeUpdates.phone?.trim() || '' : (existing.phone || ''),
+      department: safeUpdates.department !== undefined ? safeUpdates.department?.trim() || '' : (existing.department || ''),
+      preferredTheme: resolvedTheme,
       role: finalRole,
       isAdmin: isAdmin,
       updatedAt: Date.now()
     };
 
-    const payloadToSave: Record<string, any> = { ...merged };
+    // Garante que campos limpos gravem "" em vez de null (para sobrescrever em merge: true) e sem expor passwordHash no retorno
+    const { passwordHash: _existingHash, ...cleanMerged } = merged as UserProfile & { passwordHash?: string };
+
+    const payloadToSave: Record<string, any> = {
+      ...merged,
+      email: normalizedEmail,
+      photoURL: resolvedPhoto
+    };
 
     // Se o admin definiu uma nova senha para este usuário
-    if (updates.newPassword && updates.newPassword.trim().length > 0) {
-      payloadToSave.passwordHash = await hashPassword(updates.newPassword.trim());
+    if (newPassword && newPassword.trim().length > 0) {
+      payloadToSave.passwordHash = await hashPassword(newPassword.trim());
     }
 
     await setDoc(docRef, sanitizeData(payloadToSave), { merge: true });
@@ -1289,10 +1368,10 @@ export const authService = {
     // Se o usuário editado for o próprio usuário atualmente logado, atualiza o cache local
     const current = this.getCurrentUser();
     if (current && current.uid === targetUid) {
-      localStorage.setItem(LOCAL_USER_KEY, JSON.stringify(merged));
+      localStorage.setItem(LOCAL_USER_KEY, JSON.stringify(cleanMerged));
     }
 
-    return merged;
+    return cleanMerged;
   },
 
   // Deletar qualquer usuário pelo Administrador (incluindo as oitivas associadas a ele)

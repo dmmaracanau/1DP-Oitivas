@@ -36,6 +36,8 @@ import { SwipeableOitivaCard } from './SwipeableOitivaCard';
 import { useSwipeGesture } from '../utils/useSwipeGesture';
 import { hapticSelection, hapticStatusChange, hapticToggle, hapticSwipe } from '../utils/haptics';
 import { useTheme } from '../context/ThemeContext';
+import { MonthYearPicker } from './MonthYearPicker';
+import { setGlobalTooltipDragActive } from '../utils/tooltipDragGuard';
 
 interface CalendarMonthViewProps {
   oitivas: Oitiva[];
@@ -179,10 +181,18 @@ export const CalendarMonthView: React.FC<CalendarMonthViewProps> = ({
           <div className="flex items-center justify-between gap-2">
             <div>
               <h2 className={`text-base font-black tracking-tight capitalize ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                {format(currentDate, 'MMMM yyyy', { locale: ptBR })}
+                <MonthYearPicker
+                  buttonId="mobile-month-picker-btn"
+                  currentDate={currentDate}
+                  onSelectDate={onDateChange}
+                  oitivas={oitivas}
+                  label={format(currentDate, 'MMMM yyyy', { locale: ptBR })}
+                  triggerClassName="capitalize font-black text-base"
+                  iconClassName="w-4 h-4"
+                />
               </h2>
-              <span className={`text-[10px] font-medium ${isDark ? 'text-purple-300' : 'text-slate-600'}`}>
-                Deslize para trocar de mês • Toque para ver a pauta
+              <span className={`text-[10px] font-medium block ${isDark ? 'text-purple-300' : 'text-slate-600'}`}>
+                Toque no mês para escolher • Deslize para navegar
               </span>
             </div>
 
@@ -502,7 +512,14 @@ export const CalendarMonthView: React.FC<CalendarMonthViewProps> = ({
               <h2 className={`text-lg sm:text-2xl font-black tracking-tight capitalize ${
                 isDark ? 'text-white' : 'text-slate-900'
               }`}>
-                {format(currentDate, 'MMMM yyyy', { locale: ptBR })}
+                <MonthYearPicker
+                  buttonId="desktop-month-picker-btn"
+                  currentDate={currentDate}
+                  onSelectDate={onDateChange}
+                  oitivas={oitivas}
+                  label={format(currentDate, 'MMMM yyyy', { locale: ptBR })}
+                  triggerClassName="capitalize font-black text-lg sm:text-2xl"
+                />
               </h2>
               <p className={`text-[11px] sm:text-xs font-medium ${
                 isDark ? 'text-purple-300' : 'text-slate-600'
@@ -633,6 +650,7 @@ export const CalendarMonthView: React.FC<CalendarMonthViewProps> = ({
                   e.preventDefault();
                   setDragOverDay(null);
                   setDraggedOitivaId(null);
+                  setGlobalTooltipDragActive(false);
                   const oitivaId = e.dataTransfer.getData('text/plain');
                   const dragged = oitivas.find(o => o.id === oitivaId);
                   if (oitivaId && onMoveOitivaDate && (!canEditOitiva || !dragged || canEditOitiva(dragged))) {
@@ -719,6 +737,7 @@ export const CalendarMonthView: React.FC<CalendarMonthViewProps> = ({
                       dateStr={dayStr}
                       isAdmin={isAdmin}
                       onOpenHolidaysModal={onOpenHolidaysModal}
+                      disabled={draggedOitivaId !== null}
                     >
                       <div
                         onClick={(e) => {
@@ -820,6 +839,7 @@ export const CalendarMonthView: React.FC<CalendarMonthViewProps> = ({
                         onToggleIntimationSent={isCardReadOnly ? undefined : onToggleIntimationSent}
                         onOpenWhatsApp={isCardReadOnly ? undefined : onOpenWhatsApp}
                         readOnly={isCardReadOnly}
+                        disabled={draggedOitivaId !== null}
                       >
                         <div
                           draggable={!isCardReadOnly}
@@ -827,11 +847,13 @@ export const CalendarMonthView: React.FC<CalendarMonthViewProps> = ({
                             if (isCardReadOnly) return;
                             e.dataTransfer.setData('text/plain', oitiva.id);
                             e.dataTransfer.effectAllowed = 'move';
+                            setGlobalTooltipDragActive(true);
                             setDraggedOitivaId(oitiva.id);
                           }}
                           onDragEnd={() => {
                             setDraggedOitivaId(null);
                             setDragOverDay(null);
+                            setGlobalTooltipDragActive(false);
                           }}
                           onClick={(e) => {
                             e.stopPropagation();

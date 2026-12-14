@@ -32,7 +32,12 @@ import {
   HardDriveDownload,
   Sun,
   Moon,
-  Eye
+  Eye,
+  EyeOff,
+  Camera,
+  Hash,
+  Calendar,
+  Briefcase
 } from 'lucide-react';
 import { UserProfile, DuplicateUserGroup, Oitiva, CalendarSpecialDate } from '../types/oitiva';
 import { authService } from '../services/authService';
@@ -140,25 +145,39 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const [newAdminUsername, setNewAdminUsername] = useState('');
   const [newAdminDisplayName, setNewAdminDisplayName] = useState('');
   const [newAdminEmail, setNewAdminEmail] = useState('');
+  const [newAdminInstitutionalEmail, setNewAdminInstitutionalEmail] = useState('');
   const [newAdminPassword, setNewAdminPassword] = useState('');
+  const [showNewAdminPassword, setShowNewAdminPassword] = useState(false);
   const [newAdminCargo, setNewAdminCargo] = useState('Inspetor(a) de Polícia');
+  const [newAdminRegistration, setNewAdminRegistration] = useState('');
   const [newAdminUnit, setNewAdminUnit] = useState('1ª Delegacia Metropolitana de Maracanaú');
   const [newAdminPhone, setNewAdminPhone] = useState('(85) 3101-2830');
   const [newAdminDepartment, setNewAdminDepartment] = useState('Cartório de Oitivas');
+  const [newAdminPhotoURL, setNewAdminPhotoURL] = useState('');
+  const [newAdminPreferredTheme, setNewAdminPreferredTheme] = useState<'dark' | 'light'>('dark');
   const [newAdminRole, setNewAdminRole] = useState<'user' | 'viewer' | 'admin'>('user');
+
+  // Admin: View Full User Dossier Modal
+  const [viewingTargetUser, setViewingTargetUser] = useState<UserProfile | null>(null);
+  const [targetUserOitivasCount, setTargetUserOitivasCount] = useState<number | null>(null);
+  const [loadingTargetOitivasCount, setLoadingTargetOitivasCount] = useState(false);
 
   // Admin: Edit User Modal
   const [editingTargetUser, setEditingTargetUser] = useState<UserProfile | null>(null);
   const [editAdminDisplayName, setEditAdminDisplayName] = useState('');
   const [editAdminUsername, setEditAdminUsername] = useState('');
   const [editAdminEmail, setEditAdminEmail] = useState('');
+  const [editAdminInstitutionalEmail, setEditAdminInstitutionalEmail] = useState('');
   const [editAdminCargo, setEditAdminCargo] = useState('');
   const [editAdminRegistration, setEditAdminRegistration] = useState('');
   const [editAdminUnit, setEditAdminUnit] = useState('');
   const [editAdminPhone, setEditAdminPhone] = useState('');
   const [editAdminDepartment, setEditAdminDepartment] = useState('');
+  const [editAdminPhotoURL, setEditAdminPhotoURL] = useState('');
+  const [editAdminPreferredTheme, setEditAdminPreferredTheme] = useState<'dark' | 'light'>('dark');
   const [editAdminRole, setEditAdminRole] = useState<'user' | 'viewer' | 'admin'>('user');
   const [editAdminNewPassword, setEditAdminNewPassword] = useState('');
+  const [showEditAdminPassword, setShowEditAdminPassword] = useState(false);
 
   // Admin: Delete User Confirmation
   const [deletingTargetUser, setDeletingTargetUser] = useState<UserProfile | null>(null);
@@ -318,16 +337,55 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   // ADMIN ACTIONS
   // =========================================================================
 
+  const formatUserTimestamp = (ts?: number) => {
+    if (!ts || Number.isNaN(ts)) return 'Não registrado';
+    try {
+      return new Date(ts).toLocaleString('pt-BR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    } catch {
+      return 'Não registrado';
+    }
+  };
+
+  const loadTargetUserOitivasCount = async (targetUid: string) => {
+    setTargetUserOitivasCount(null);
+    setLoadingTargetOitivasCount(true);
+    try {
+      const count = await authService.getOitivasCountForUser(targetUid);
+      setTargetUserOitivasCount(count);
+    } catch {
+      setTargetUserOitivasCount(null);
+    } finally {
+      setLoadingTargetOitivasCount(false);
+    }
+  };
+
+  // Abrir ficha completa de visualização de usuário pelo Admin
+  const handleOpenViewUser = (targetUser: UserProfile) => {
+    setViewingTargetUser(targetUser);
+    loadTargetUserOitivasCount(targetUser.uid);
+  };
+
   // Abrir modal de criação de usuário pelo Admin
   const handleOpenCreateUser = () => {
     setNewAdminUsername('');
     setNewAdminDisplayName('');
     setNewAdminEmail('');
+    setNewAdminInstitutionalEmail('');
     setNewAdminPassword('');
+    setShowNewAdminPassword(false);
     setNewAdminCargo('Inspetor(a) de Polícia');
+    setNewAdminRegistration('');
     setNewAdminUnit('1ª Delegacia Metropolitana de Maracanaú');
     setNewAdminPhone('(85) 3101-2830');
     setNewAdminDepartment('Cartório de Oitivas');
+    setNewAdminPhotoURL('');
+    setNewAdminPreferredTheme('dark');
     setNewAdminRole('user');
     setIsCreatingUser(true);
   };
@@ -346,11 +404,15 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
         username: newAdminUsername.trim(),
         displayName: newAdminDisplayName.trim() || newAdminUsername.trim(),
         email: newAdminEmail.trim(),
+        institutionalEmail: newAdminInstitutionalEmail.trim(),
         password: newAdminPassword,
         cargo: newAdminCargo.trim(),
+        registrationNumber: newAdminRegistration.trim(),
         unitName: newAdminUnit.trim(),
         phone: newAdminPhone.trim(),
         department: newAdminDepartment.trim(),
+        photoURL: newAdminPhotoURL.trim() || null,
+        preferredTheme: newAdminPreferredTheme,
         isAdmin: newAdminRole === 'admin',
         role: newAdminRole
       });
@@ -366,15 +428,19 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
 
   // Abrir modal de edição de usuário pelo Admin
   const handleOpenEditUser = (targetUser: UserProfile) => {
+    setViewingTargetUser(null);
     setEditingTargetUser(targetUser);
     setEditAdminDisplayName(targetUser.displayName || '');
     setEditAdminUsername(targetUser.username || '');
     setEditAdminEmail(targetUser.email || '');
+    setEditAdminInstitutionalEmail(targetUser.institutionalEmail || '');
     setEditAdminCargo(targetUser.cargo || 'Inspetor(a) de Polícia');
     setEditAdminRegistration(targetUser.registrationNumber || '');
     setEditAdminUnit(targetUser.unitName || '1ª Delegacia Metropolitana de Maracanaú');
     setEditAdminPhone(targetUser.phone || '');
     setEditAdminDepartment(targetUser.department || 'Cartório de Oitivas');
+    setEditAdminPhotoURL(targetUser.photoURL || '');
+    setEditAdminPreferredTheme(targetUser.preferredTheme === 'light' ? 'light' : 'dark');
     const resolvedTargetRole: 'user' | 'viewer' | 'admin' =
       targetUser.role === 'admin' || Boolean(targetUser.isAdmin)
         ? 'admin'
@@ -383,6 +449,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
           : 'user';
     setEditAdminRole(resolvedTargetRole);
     setEditAdminNewPassword('');
+    setShowEditAdminPassword(false);
+    loadTargetUserOitivasCount(targetUser.uid);
   };
 
   // Submeter edição de usuário pelo Admin
@@ -396,19 +464,25 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
         displayName: editAdminDisplayName.trim(),
         username: editAdminUsername.trim().toLowerCase().replace(/[^a-z0-9_.]/g, ''),
         email: editAdminEmail.trim().toLowerCase(),
+        institutionalEmail: editAdminInstitutionalEmail.trim(),
         cargo: editAdminCargo.trim(),
         registrationNumber: editAdminRegistration.trim(),
         unitName: editAdminUnit.trim(),
         phone: editAdminPhone.trim(),
         department: editAdminDepartment.trim(),
+        photoURL: editAdminPhotoURL.trim() || '',
+        preferredTheme: editAdminPreferredTheme,
         isAdmin: editAdminRole === 'admin',
         role: editAdminRole,
         newPassword: editAdminNewPassword.trim() || undefined
       });
 
-      // Se o usuário editado for o usuário atualmente logado, atualiza o app
+      // Se o usuário editado for o usuário atualmente logado, atualiza o app e tema
       if (user && user.uid === editingTargetUser.uid) {
         onUpdateProfile(updated);
+        if (updated.preferredTheme && updated.preferredTheme !== theme) {
+          setTheme(updated.preferredTheme);
+        }
       }
 
       showMsg(`Usuário "${updated.displayName}" atualizado com sucesso!`, 'success');
@@ -455,8 +529,13 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
       (u.displayName && u.displayName.toLowerCase().includes(q)) ||
       (u.username && u.username.toLowerCase().includes(q)) ||
       (u.email && u.email.toLowerCase().includes(q)) ||
+      (u.institutionalEmail && u.institutionalEmail.toLowerCase().includes(q)) ||
       (u.cargo && u.cargo.toLowerCase().includes(q)) ||
-      (u.unitName && u.unitName.toLowerCase().includes(q))
+      (u.registrationNumber && u.registrationNumber.toLowerCase().includes(q)) ||
+      (u.unitName && u.unitName.toLowerCase().includes(q)) ||
+      (u.department && u.department.toLowerCase().includes(q)) ||
+      (u.phone && u.phone.toLowerCase().includes(q)) ||
+      (u.uid && u.uid.toLowerCase().includes(q))
     );
   });
 
@@ -1313,48 +1392,67 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             )}
 
             {/* Admin Toolbar: Stats, Search, Filters, New User Button */}
-            <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-[#181328] p-4 rounded-2xl border border-purple-900/40 shrink-0">
+            <div className={`flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 p-4 rounded-2xl border shrink-0 ${
+              isDark ? 'bg-[#181328] border-purple-900/40' : 'bg-slate-50 border-slate-200'
+            }`}>
               
               <div className="flex items-center gap-2.5 flex-wrap">
-                <div className="flex items-center gap-2 bg-[#110d1e] px-3 py-1.5 rounded-xl border border-purple-900/30">
-                  <Users className="w-4 h-4 text-purple-400" />
-                  <span className="text-xs text-zinc-300 font-semibold">Total: {allUsers.length}</span>
+                <div className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border ${
+                  isDark ? 'bg-[#110d1e] border-purple-900/30' : 'bg-white border-slate-200'
+                }`}>
+                  <Users className={`w-4 h-4 ${isDark ? 'text-purple-400' : 'text-purple-600'}`} />
+                  <span className={`text-xs font-semibold ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>Total: {allUsers.length}</span>
                 </div>
-                <div className="flex items-center gap-1.5 bg-amber-950/30 px-2.5 py-1.5 rounded-xl border border-amber-500/30 text-amber-300 text-xs font-semibold">
-                  <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
+                <div className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-semibold ${
+                  isDark ? 'bg-amber-950/30 border-amber-500/30 text-amber-300' : 'bg-amber-50 border-amber-300 text-amber-800'
+                }`}>
+                  <ShieldCheck className="w-3.5 h-3.5 text-amber-500" />
                   <span>Admins: {adminCount}</span>
                 </div>
-                <div className="flex items-center gap-1.5 bg-sky-950/30 px-2.5 py-1.5 rounded-xl border border-sky-500/30 text-sky-300 text-xs font-semibold">
-                  <Eye className="w-3.5 h-3.5 text-sky-400" />
+                <div className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-semibold ${
+                  isDark ? 'bg-sky-950/30 border-sky-500/30 text-sky-300' : 'bg-sky-50 border-sky-300 text-sky-800'
+                }`}>
+                  <Eye className="w-3.5 h-3.5 text-sky-500" />
                   <span>Visualizadores: {viewerCount}</span>
                 </div>
-                <div className="flex items-center gap-1.5 bg-purple-950/30 px-2.5 py-1.5 rounded-xl border border-purple-500/30 text-purple-300 text-xs font-semibold">
-                  <User className="w-3.5 h-3.5 text-purple-400" />
+                <div className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-semibold ${
+                  isDark ? 'bg-purple-950/30 border-purple-500/30 text-purple-300' : 'bg-purple-50 border-purple-300 text-purple-800'
+                }`}>
+                  <User className="w-3.5 h-3.5 text-purple-500" />
                   <span>Comuns: {userCount}</span>
                 </div>
                 {duplicateGroups.length > 0 && (
-                  <div className="flex items-center gap-1.5 bg-amber-500/20 px-2.5 py-1.5 rounded-xl border border-amber-500/50 text-amber-300 text-xs font-bold animate-pulse">
-                    <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
+                  <div className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-bold animate-pulse ${
+                    isDark ? 'bg-amber-500/20 border-amber-500/50 text-amber-300' : 'bg-amber-100 border-amber-400 text-amber-900'
+                  }`}>
+                    <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
                     <span>Duplicados: {duplicateUidSet.size}</span>
                   </div>
                 )}
               </div>
 
-              <div className="flex items-center gap-2.5 flex-1 max-w-lg justify-end flex-wrap sm:flex-nowrap">
+              <div className="flex items-center gap-2.5 flex-1 max-w-xl justify-end flex-wrap sm:flex-nowrap">
                 {/* Search Bar */}
-                <div className="relative flex-1 min-w-[160px]">
-                  <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
+                <div className="relative flex-1 min-w-[180px]">
+                  <Search className={`w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 ${isDark ? 'text-zinc-400' : 'text-slate-400'}`} />
                   <input
                     type="text"
-                    placeholder="Buscar por nome, @usuario, cargo..."
+                    placeholder="Buscar nome, @usuário, matrícula, setor, e-mail..."
                     value={adminSearchQuery}
                     onChange={(e) => setAdminSearchQuery(e.target.value)}
-                    className="w-full bg-[#110d1e] border border-purple-900/50 focus:border-purple-500 rounded-xl pl-8 pr-3 py-1.5 text-xs text-white placeholder-zinc-500 focus:outline-none"
+                    className={`w-full rounded-xl pl-8 pr-7 py-1.5 text-xs focus:outline-none border ${
+                      isDark
+                        ? 'bg-[#110d1e] border-purple-900/50 focus:border-purple-500 text-white placeholder-zinc-500'
+                        : 'bg-white border-slate-300 focus:border-purple-500 text-slate-900 placeholder-slate-400'
+                    }`}
                   />
                   {adminSearchQuery && (
                     <button
+                      type="button"
                       onClick={() => setAdminSearchQuery('')}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white text-xs cursor-pointer"
+                      className={`absolute right-2.5 top-1/2 -translate-y-1/2 text-xs cursor-pointer ${
+                        isDark ? 'text-zinc-400 hover:text-white' : 'text-slate-400 hover:text-slate-700'
+                      }`}
                     >
                       ✕
                     </button>
@@ -1365,7 +1463,11 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 <select
                   value={adminRoleFilter}
                   onChange={(e: any) => setAdminRoleFilter(e.target.value)}
-                  className="bg-[#110d1e] border border-purple-900/50 text-xs text-zinc-200 rounded-xl px-2.5 py-1.5 focus:outline-none cursor-pointer"
+                  className={`border text-xs rounded-xl px-2.5 py-1.5 focus:outline-none cursor-pointer ${
+                    isDark
+                      ? 'bg-[#110d1e] border-purple-900/50 text-zinc-200'
+                      : 'bg-white border-slate-300 text-slate-800'
+                  }`}
                 >
                   <option value="all">Todos os Papéis ({allUsers.length})</option>
                   <option value="admin">Apenas Admins ({adminCount})</option>
@@ -1385,7 +1487,11 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                       setSelectedGroupForUnify(null);
                       setIsUnifyModalOpen(true);
                     }}
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/50 font-bold rounded-xl text-xs shadow-md transition-all shrink-0 cursor-pointer"
+                    className={`flex items-center gap-1.5 px-3 py-1.5 font-bold rounded-xl text-xs shadow-md transition-all shrink-0 cursor-pointer border ${
+                      isDark
+                        ? 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border-amber-500/50'
+                        : 'bg-amber-100 hover:bg-amber-200 text-amber-900 border-amber-400'
+                    }`}
                     title="Unificar contas duplicadas no banco de dados"
                   >
                     <GitMerge className="w-3.5 h-3.5" />
@@ -1399,10 +1505,14 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     id="btn-admin-manage-delegados"
                     type="button"
                     onClick={onOpenDelegadosModal}
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-[#201838] hover:bg-purple-900/50 text-amber-300 border border-amber-500/40 font-semibold rounded-xl text-xs shadow-md transition-all shrink-0 cursor-pointer"
+                    className={`flex items-center gap-1.5 px-3 py-1.5 font-semibold rounded-xl text-xs shadow-md transition-all shrink-0 cursor-pointer border ${
+                      isDark
+                        ? 'bg-[#201838] hover:bg-purple-900/50 text-amber-300 border-amber-500/40'
+                        : 'bg-white hover:bg-amber-50 text-amber-800 border-amber-400'
+                    }`}
                     title="Gerenciar Catálogo Unificado de Delegados (DPC)"
                   >
-                    <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
+                    <ShieldCheck className="w-3.5 h-3.5 text-amber-500" />
                     <span>Catálogo DPC</span>
                   </button>
                 )}
@@ -1423,15 +1533,17 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             {/* Users List Table / Cards */}
             <div className="space-y-2.5 flex-1">
               {adminLoading ? (
-                <div className="text-center py-12 text-zinc-400 text-xs flex items-center justify-center gap-2">
+                <div className={`text-center py-12 text-xs flex items-center justify-center gap-2 ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>
                   <RefreshCw className="w-4 h-4 animate-spin text-purple-400" />
                   <span>Carregando usuários do banco de dados na nuvem...</span>
                 </div>
               ) : displayedUsers.length === 0 ? (
-                <div className="text-center py-12 bg-[#161126] border border-purple-900/30 rounded-2xl text-zinc-400 text-xs space-y-2">
+                <div className={`text-center py-12 border rounded-2xl text-xs space-y-2 ${
+                  isDark ? 'bg-[#161126] border-purple-900/30 text-zinc-400' : 'bg-slate-50 border-slate-200 text-slate-500'
+                }`}>
                   <Users className="w-8 h-8 text-purple-400/50 mx-auto" />
-                  <p className="font-semibold text-zinc-300">Nenhum usuário encontrado com os filtros atuais.</p>
-                  <p className="text-zinc-500 text-[11px]">Clique em "Novo Usuário" para cadastrar um novo integrante.</p>
+                  <p className={`font-semibold ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>Nenhum usuário encontrado com os filtros atuais.</p>
+                  <p className={`text-[11px] ${isDark ? 'text-zinc-500' : 'text-slate-500'}`}>Clique em "Novo Usuário" para cadastrar um novo integrante.</p>
                 </div>
               ) : (
                 displayedUsers.map((u) => {
@@ -1444,16 +1556,22 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   return (
                     <div 
                       key={u.uid}
-                      className={`p-4 rounded-2xl transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border ${
+                      className={`p-4 rounded-2xl transition-all flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 border ${
                         isSelected
-                          ? 'bg-[#261845] border-amber-400 shadow-md ring-1 ring-amber-400/30'
+                          ? isDark
+                            ? 'bg-[#261845] border-amber-400 shadow-md ring-1 ring-amber-400/30'
+                            : 'bg-amber-50 border-amber-500 shadow-md ring-1 ring-amber-400/40'
                           : isDuplicate
-                            ? 'bg-[#1a122e] border-amber-500/40 hover:border-amber-400/60'
-                            : 'bg-[#161128] hover:bg-[#1c1633] border-purple-900/40 hover:border-purple-700/50'
+                            ? isDark
+                              ? 'bg-[#1a122e] border-amber-500/40 hover:border-amber-400/60'
+                              : 'bg-amber-50/50 border-amber-400/60 hover:border-amber-500'
+                            : isDark
+                              ? 'bg-[#161128] hover:bg-[#1c1633] border-purple-900/40 hover:border-purple-700/50'
+                              : 'bg-white hover:bg-slate-50 border-slate-200 hover:border-purple-300 shadow-xs'
                       }`}
                     >
                       {/* User Info & Checkbox */}
-                      <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                      <div className="flex items-start sm:items-center gap-3.5 min-w-0 flex-1 w-full">
                         <input
                           type="checkbox"
                           checked={isSelected}
@@ -1464,7 +1582,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                               setSelectedUidsForManualMerge(prev => prev.filter(id => id !== u.uid));
                             }
                           }}
-                          className="w-4 h-4 rounded border-purple-700 text-amber-500 focus:ring-amber-500 bg-[#0d0a18] cursor-pointer shrink-0"
+                          className="w-4 h-4 mt-1 sm:mt-0 rounded border-purple-700 text-amber-500 focus:ring-amber-500 bg-[#0d0a18] cursor-pointer shrink-0"
                           title="Selecionar usuário para unificação manual"
                         />
 
@@ -1472,62 +1590,85 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                           <img 
                             src={u.photoURL} 
                             alt="" 
-                            className="w-10 h-10 rounded-xl object-cover border border-purple-500/40 shrink-0" 
+                            className="w-11 h-11 rounded-xl object-cover border border-purple-500/40 shrink-0" 
                           />
                         ) : (
-                          <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold text-xs shrink-0 border ${
+                          <div className={`w-11 h-11 rounded-xl flex items-center justify-center font-bold text-xs shrink-0 border ${
                             isTargetAdmin 
-                              ? 'bg-amber-950/80 border-amber-500/50 text-amber-300'
+                              ? isDark ? 'bg-amber-950/80 border-amber-500/50 text-amber-300' : 'bg-amber-100 border-amber-400 text-amber-900'
                               : isTargetViewer
-                                ? 'bg-sky-950/80 border-sky-500/50 text-sky-300'
-                                : 'bg-purple-950/80 border-purple-500/50 text-purple-300'
+                                ? isDark ? 'bg-sky-950/80 border-sky-500/50 text-sky-300' : 'bg-sky-100 border-sky-400 text-sky-900'
+                                : isDark ? 'bg-purple-950/80 border-purple-500/50 text-purple-300' : 'bg-purple-100 border-purple-300 text-purple-900'
                           }`}>
                             {u.displayName ? u.displayName.substring(0, 2).toUpperCase() : 'US'}
                           </div>
                         )}
 
-                        <div className="min-w-0 flex-1">
+                        <div className="min-w-0 flex-1 space-y-1.5">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-bold text-white text-xs tracking-tight truncate">
+                            <span className={`font-bold text-xs tracking-tight truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>
                               {u.displayName || 'Sem Nome'}
                             </span>
                             {u.username && (
-                              <span className="text-[11px] text-purple-400 font-mono">
+                              <span className={`text-[11px] font-mono ${isDark ? 'text-purple-400' : 'text-purple-700'}`}>
                                 @{u.username}
                               </span>
                             )}
                             {isTargetAdmin ? (
-                              <span className="px-2 py-0.5 bg-amber-500/20 text-amber-300 border border-amber-500/40 rounded-md text-[10px] font-bold flex items-center gap-1">
+                              <span className={`px-2 py-0.5 border rounded-md text-[10px] font-bold flex items-center gap-1 ${
+                                isDark ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-amber-100 text-amber-900 border-amber-400'
+                              }`}>
                                 <ShieldCheck className="w-3 h-3" />
                                 ADMIN
                               </span>
                             ) : isTargetViewer ? (
-                              <span className="px-2 py-0.5 bg-sky-500/20 text-sky-300 border border-sky-500/40 rounded-md text-[10px] font-bold flex items-center gap-1">
+                              <span className={`px-2 py-0.5 border rounded-md text-[10px] font-bold flex items-center gap-1 ${
+                                isDark ? 'bg-sky-500/20 text-sky-300 border-sky-500/40' : 'bg-sky-100 text-sky-900 border-sky-400'
+                              }`}>
                                 <Eye className="w-3 h-3" />
                                 VISUALIZADOR
                               </span>
                             ) : (
-                              <span className="px-2 py-0.5 bg-purple-500/20 text-purple-300 border border-purple-500/30 rounded-md text-[10px] font-medium">
+                              <span className={`px-2 py-0.5 border rounded-md text-[10px] font-medium ${
+                                isDark ? 'bg-purple-500/20 text-purple-300 border-purple-500/30' : 'bg-purple-100 text-purple-900 border-purple-300'
+                              }`}>
                                 USUÁRIO COMUM
                               </span>
                             )}
                             {isDuplicate && (
-                              <span className="px-2 py-0.5 bg-amber-500/20 text-amber-300 border border-amber-500/50 rounded-md text-[10px] font-bold flex items-center gap-1">
-                                <AlertTriangle className="w-3 h-3 text-amber-400" />
+                              <span className={`px-2 py-0.5 border rounded-md text-[10px] font-bold flex items-center gap-1 ${
+                                isDark ? 'bg-amber-500/20 text-amber-300 border-amber-500/50' : 'bg-amber-100 text-amber-900 border-amber-500'
+                              }`}>
+                                <AlertTriangle className="w-3 h-3 text-amber-500" />
                                 DUPLICADO
                               </span>
                             )}
                             {isSelf && (
-                              <span className="px-2 py-0.5 bg-blue-500/20 text-blue-300 border border-blue-500/30 rounded-md text-[10px] font-semibold">
+                              <span className={`px-2 py-0.5 border rounded-md text-[10px] font-semibold ${
+                                isDark ? 'bg-blue-500/20 text-blue-300 border-blue-500/30' : 'bg-blue-100 text-blue-900 border-blue-300'
+                              }`}>
                                 VOCÊ
                               </span>
                             )}
                           </div>
 
-                          <div className="flex items-center gap-3 text-[11px] text-zinc-400 mt-1 flex-wrap">
-                            <span>{u.cargo || 'Inspetor(a)'}</span>
+                          {/* Cadastral summary badges / lines */}
+                          <div className={`flex items-center gap-x-3 gap-y-1 text-[11px] flex-wrap ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>
+                            <span className={`font-medium ${isDark ? 'text-zinc-200' : 'text-slate-800'}`}>{u.cargo || 'Inspetor(a)'}</span>
+                            {u.registrationNumber && (
+                              <>
+                                <span>•</span>
+                                <span>Mat.: <strong className={isDark ? 'text-zinc-200' : 'text-slate-800'}>{u.registrationNumber}</strong></span>
+                              </>
+                            )}
                             <span>•</span>
-                            <span className="text-zinc-300">{u.email || 'Sem e-mail'}</span>
+                            <span className={isDark ? 'text-zinc-300' : 'text-slate-700'}>{u.email || 'Sem e-mail de acesso'}</span>
+                            {u.institutionalEmail && u.institutionalEmail !== u.email && (
+                              <>
+                                <span>•</span>
+                                <span className={isDark ? 'text-emerald-300/90' : 'text-emerald-700'}>Inst.: {u.institutionalEmail}</span>
+                              </>
+                            )}
                             {u.phone && (
                               <>
                                 <span>•</span>
@@ -1535,11 +1676,32 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                               </>
                             )}
                           </div>
+
+                          <div className={`flex items-center gap-x-3 gap-y-1 text-[10px] flex-wrap ${isDark ? 'text-zinc-500' : 'text-slate-500'}`}>
+                            {u.unitName && (
+                              <span className="truncate max-w-xs" title={u.unitName}>
+                                Lotação: <span className={isDark ? 'text-zinc-300' : 'text-slate-700'}>{u.unitName}</span>
+                              </span>
+                            )}
+                            {u.department && (
+                              <>
+                                <span>•</span>
+                                <span>Setor: <span className={isDark ? 'text-zinc-300' : 'text-slate-700'}>{u.department}</span></span>
+                              </>
+                            )}
+                            <span>•</span>
+                            <span className="inline-flex items-center gap-1">
+                              {u.preferredTheme === 'light' ? <Sun className="w-3 h-3 text-amber-400" /> : <Moon className="w-3 h-3 text-purple-400" />}
+                              Tema: {u.preferredTheme === 'light' ? 'Claro' : u.preferredTheme === 'dark' ? 'Escuro' : 'Padrão'}
+                            </span>
+                            <span>•</span>
+                            <span>Provedor: {u.authProvider === 'google' ? 'Google' : 'Senha'}</span>
+                          </div>
                         </div>
                       </div>
 
                       {/* Admin Actions for this user */}
-                      <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                      <div className="flex items-center gap-2 shrink-0 self-end lg:self-center">
                         {/* Quick Unify button for duplicate user */}
                         {isDuplicate && (
                           <button
@@ -1549,7 +1711,11 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                               setSelectedGroupForUnify(matchedGroup || null);
                               setIsUnifyModalOpen(true);
                             }}
-                            className="flex items-center gap-1 px-2.5 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 rounded-xl text-xs font-bold transition-colors cursor-pointer"
+                            className={`flex items-center gap-1 px-2.5 py-1.5 border rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                              isDark
+                                ? 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border-amber-500/40'
+                                : 'bg-amber-100 hover:bg-amber-200 text-amber-900 border-amber-400'
+                            }`}
                             title="Abrir painel de unificação para este usuário duplicado"
                           >
                             <GitMerge className="w-3.5 h-3.5" />
@@ -1559,9 +1725,27 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
 
                         <button
                           type="button"
+                          onClick={() => handleOpenViewUser(u)}
+                          className={`flex items-center gap-1.5 px-2.5 py-1.5 border rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                            isDark
+                              ? 'bg-[#1d1730] hover:bg-sky-950/60 text-sky-200 border-sky-700/40'
+                              : 'bg-sky-50 hover:bg-sky-100 text-sky-800 border-sky-300'
+                          }`}
+                          title="Visualizar todos os dados cadastrais deste usuário"
+                        >
+                          <FileText className="w-3.5 h-3.5 text-sky-400" />
+                          <span>Ver Ficha</span>
+                        </button>
+
+                        <button
+                          type="button"
                           onClick={() => handleOpenEditUser(u)}
-                          className="flex items-center gap-1.5 px-3 py-1.5 bg-[#251f38] hover:bg-purple-900/60 text-purple-200 border border-purple-700/40 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
-                          title="Editar dados ou permissões deste usuário"
+                          className={`flex items-center gap-1.5 px-3 py-1.5 border rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                            isDark
+                              ? 'bg-[#251f38] hover:bg-purple-900/60 text-purple-200 border-purple-700/40'
+                              : 'bg-purple-50 hover:bg-purple-100 text-purple-900 border-purple-300'
+                          }`}
+                          title="Editar todos os dados e permissões deste usuário"
                         >
                           <Edit3 className="w-3.5 h-3.5 text-purple-400" />
                           <span>Editar</span>
@@ -1570,7 +1754,11 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                         <button
                           type="button"
                           onClick={() => setDeletingTargetUser(u)}
-                          className="p-2 text-zinc-400 hover:text-rose-400 hover:bg-rose-950/40 border border-transparent hover:border-rose-900/40 rounded-xl transition-colors cursor-pointer"
+                          className={`p-2 border border-transparent rounded-xl transition-colors cursor-pointer ${
+                            isDark
+                              ? 'text-zinc-400 hover:text-rose-400 hover:bg-rose-950/40 hover:border-rose-900/40'
+                              : 'text-slate-400 hover:text-rose-600 hover:bg-rose-50 hover:border-rose-300'
+                          }`}
                           title="Excluir este usuário permanentemente"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -1625,8 +1813,10 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
         )}
 
         {/* Footer */}
-        <div className="p-4 border-t border-purple-900/40 bg-[#140f24] flex items-center justify-between shrink-0">
-          <p className="text-[11px] text-zinc-400">
+        <div className={`p-4 border-t flex items-center justify-between shrink-0 ${
+          isDark ? 'border-purple-900/40 bg-[#140f24]' : 'border-slate-200 bg-slate-50'
+        }`}>
+          <p className={`text-[11px] ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>
             {isAdminUser 
               ? '👑 Modo Administrador Ativo • Gerenciamento completo de contas e banco de dados habilitado'
               : isViewerUser
@@ -1638,7 +1828,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+            className={`px-4 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+              isDark ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-200' : 'bg-slate-200 hover:bg-slate-300 text-slate-800'
+            }`}
           >
             Fechar
           </button>
@@ -1647,22 +1839,233 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
       </div>
 
       {/* ========================================================================= */}
+      {/* MODAL: ADMIN - VISUALIZAR FICHA CADASTRAL COMPLETA DO USUÁRIO */}
+      {/* ========================================================================= */}
+      {viewingTargetUser && (
+        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+          <div className={`border rounded-3xl w-full max-w-2xl overflow-hidden shadow-2xl animate-in fade-in ${
+            isDark ? 'bg-[#140f26] border-sky-500/40 shadow-purple-950' : 'bg-white border-sky-300 shadow-slate-900/20'
+          }`}>
+            <div className={`p-5 border-b flex items-center justify-between ${
+              isDark ? 'border-sky-500/30 bg-[#181330]' : 'border-slate-200 bg-slate-50'
+            }`}>
+              <div className="flex items-center gap-3">
+                {viewingTargetUser.photoURL ? (
+                  <img
+                    src={viewingTargetUser.photoURL}
+                    alt=""
+                    className="w-11 h-11 rounded-xl object-cover border border-sky-500/40 shrink-0"
+                  />
+                ) : (
+                  <div className={`w-11 h-11 rounded-xl flex items-center justify-center font-bold text-sm border shrink-0 ${
+                    isDark ? 'bg-sky-950/60 border-sky-500/40 text-sky-300' : 'bg-sky-100 border-sky-300 text-sky-800'
+                  }`}>
+                    {viewingTargetUser.displayName ? viewingTargetUser.displayName.substring(0, 2).toUpperCase() : 'US'}
+                  </div>
+                )}
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className={`text-sm font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                      {viewingTargetUser.displayName || 'Sem Nome'}
+                    </h3>
+                    {viewingTargetUser.username && (
+                      <span className={`text-xs font-mono ${isDark ? 'text-purple-300' : 'text-purple-700'}`}>
+                        @{viewingTargetUser.username}
+                      </span>
+                    )}
+                  </div>
+                  <p className={`text-[11px] ${isDark ? 'text-sky-300/80' : 'text-sky-700'}`}>
+                    Ficha Cadastral Completa • UID: <span className="font-mono">{viewingTargetUser.uid}</span>
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewingTargetUser(null)}
+                className={`p-1.5 rounded-lg cursor-pointer ${isDark ? 'text-zinc-400 hover:text-white' : 'text-slate-400 hover:text-slate-800'}`}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+              {/* Identificação e Acesso */}
+              <div className={`p-4 rounded-2xl border space-y-3 ${
+                isDark ? 'bg-[#0d0a18] border-purple-900/40' : 'bg-slate-50 border-slate-200'
+              }`}>
+                <h4 className={`text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${
+                  isDark ? 'text-purple-300' : 'text-purple-700'
+                }`}>
+                  <User className="w-3.5 h-3.5" />
+                  <span>Identidade & Acesso</span>
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div>
+                    <span className={`block text-[10px] ${isDark ? 'text-zinc-500' : 'text-slate-500'}`}>Nome Completo</span>
+                    <span className={`font-semibold ${isDark ? 'text-white' : 'text-slate-900'}`}>{viewingTargetUser.displayName || '—'}</span>
+                  </div>
+                  <div>
+                    <span className={`block text-[10px] ${isDark ? 'text-zinc-500' : 'text-slate-500'}`}>Usuário de Login (@username)</span>
+                    <span className={`font-mono font-semibold ${isDark ? 'text-purple-300' : 'text-purple-700'}`}>@{viewingTargetUser.username || '—'}</span>
+                  </div>
+                  <div>
+                    <span className={`block text-[10px] ${isDark ? 'text-zinc-500' : 'text-slate-500'}`}>E-mail de Acesso / Recuperação</span>
+                    <span className={`font-medium break-all ${isDark ? 'text-zinc-200' : 'text-slate-800'}`}>{viewingTargetUser.email || 'Não informado'}</span>
+                  </div>
+                  <div>
+                    <span className={`block text-[10px] ${isDark ? 'text-zinc-500' : 'text-slate-500'}`}>E-mail Institucional</span>
+                    <span className={`font-medium break-all ${isDark ? 'text-zinc-200' : 'text-slate-800'}`}>{viewingTargetUser.institutionalEmail || 'Não informado'}</span>
+                  </div>
+                  <div>
+                    <span className={`block text-[10px] ${isDark ? 'text-zinc-500' : 'text-slate-500'}`}>Perfil / Permissão</span>
+                    <span className={`font-bold ${isDark ? 'text-amber-300' : 'text-amber-700'}`}>
+                      {viewingTargetUser.role === 'admin' || viewingTargetUser.isAdmin
+                        ? 'Administrador (Acesso Total)'
+                        : viewingTargetUser.role === 'viewer'
+                          ? 'Visualizador (Somente Leitura)'
+                          : 'Usuário Padrão'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className={`block text-[10px] ${isDark ? 'text-zinc-500' : 'text-slate-500'}`}>Telefone / WhatsApp</span>
+                    <span className={`font-medium ${isDark ? 'text-zinc-200' : 'text-slate-800'}`}>{viewingTargetUser.phone || 'Não informado'}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Dados Funcionais */}
+              <div className={`p-4 rounded-2xl border space-y-3 ${
+                isDark ? 'bg-[#0d0a18] border-purple-900/40' : 'bg-slate-50 border-slate-200'
+              }`}>
+                <h4 className={`text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${
+                  isDark ? 'text-amber-300' : 'text-amber-700'
+                }`}>
+                  <Briefcase className="w-3.5 h-3.5" />
+                  <span>Dados Funcionais</span>
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div>
+                    <span className={`block text-[10px] ${isDark ? 'text-zinc-500' : 'text-slate-500'}`}>Cargo / Função</span>
+                    <span className={`font-semibold ${isDark ? 'text-white' : 'text-slate-900'}`}>{viewingTargetUser.cargo || 'Não informado'}</span>
+                  </div>
+                  <div>
+                    <span className={`block text-[10px] ${isDark ? 'text-zinc-500' : 'text-slate-500'}`}>Matrícula Funcional</span>
+                    <span className={`font-mono font-semibold ${isDark ? 'text-zinc-200' : 'text-slate-800'}`}>{viewingTargetUser.registrationNumber || 'Não informada'}</span>
+                  </div>
+                  <div>
+                    <span className={`block text-[10px] ${isDark ? 'text-zinc-500' : 'text-slate-500'}`}>Lotação / Delegacia</span>
+                    <span className={`font-medium ${isDark ? 'text-zinc-200' : 'text-slate-800'}`}>{viewingTargetUser.unitName || 'Não informada'}</span>
+                  </div>
+                  <div>
+                    <span className={`block text-[10px] ${isDark ? 'text-zinc-500' : 'text-slate-500'}`}>Setor / Cartório</span>
+                    <span className={`font-medium ${isDark ? 'text-zinc-200' : 'text-slate-800'}`}>{viewingTargetUser.department || 'Não informado'}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Metadados e Preferências do Sistema */}
+              <div className={`p-4 rounded-2xl border space-y-3 ${
+                isDark ? 'bg-[#0d0a18] border-purple-900/40' : 'bg-slate-50 border-slate-200'
+              }`}>
+                <h4 className={`text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${
+                  isDark ? 'text-sky-300' : 'text-sky-700'
+                }`}>
+                  <Calendar className="w-3.5 h-3.5" />
+                  <span>Metadados do Sistema</span>
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div>
+                    <span className={`block text-[10px] ${isDark ? 'text-zinc-500' : 'text-slate-500'}`}>Tema Preferido (Nuvem)</span>
+                    <span className={`font-medium ${isDark ? 'text-zinc-200' : 'text-slate-800'}`}>
+                      {viewingTargetUser.preferredTheme === 'light'
+                        ? 'Modo Claro'
+                        : viewingTargetUser.preferredTheme === 'dark'
+                          ? 'Modo Escuro'
+                          : 'Padrão do Sistema'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className={`block text-[10px] ${isDark ? 'text-zinc-500' : 'text-slate-500'}`}>Provedor de Autenticação</span>
+                    <span className={`font-medium ${isDark ? 'text-zinc-200' : 'text-slate-800'}`}>
+                      {viewingTargetUser.authProvider === 'google' ? 'Google Workspace / OAuth' : 'Usuário e Senha Local/Nuvem'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className={`block text-[10px] ${isDark ? 'text-zinc-500' : 'text-slate-500'}`}>Oitivas Vinculadas</span>
+                    <span className={`font-bold ${isDark ? 'text-emerald-300' : 'text-emerald-700'}`}>
+                      {loadingTargetOitivasCount
+                        ? 'Consultando...'
+                        : targetUserOitivasCount !== null
+                          ? `${targetUserOitivasCount} oitiva(s)`
+                          : 'Indisponível'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className={`block text-[10px] ${isDark ? 'text-zinc-500' : 'text-slate-500'}`}>URL da Foto de Perfil</span>
+                    <span className={`font-mono text-[11px] break-all ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>
+                      {viewingTargetUser.photoURL || 'Avatar padrão (iniciais)'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className={`block text-[10px] ${isDark ? 'text-zinc-500' : 'text-slate-500'}`}>Data de Cadastro</span>
+                    <span className={`font-medium ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>{formatUserTimestamp(viewingTargetUser.createdAt)}</span>
+                  </div>
+                  <div>
+                    <span className={`block text-[10px] ${isDark ? 'text-zinc-500' : 'text-slate-500'}`}>Última Atualização</span>
+                    <span className={`font-medium ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>{formatUserTimestamp(viewingTargetUser.updatedAt)}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className={`p-4 border-t flex items-center justify-end gap-2.5 ${
+              isDark ? 'border-purple-900/30 bg-[#140f24]' : 'border-slate-200 bg-slate-50'
+            }`}>
+              <button
+                type="button"
+                onClick={() => setViewingTargetUser(null)}
+                className={`px-4 py-2 rounded-xl text-xs font-medium cursor-pointer ${
+                  isDark ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-300' : 'bg-slate-200 hover:bg-slate-300 text-slate-800'
+                }`}
+              >
+                Fechar
+              </button>
+              <button
+                type="button"
+                onClick={() => handleOpenEditUser(viewingTargetUser)}
+                className="flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold rounded-xl text-xs shadow-md transition-all cursor-pointer"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>Editar Todos os Dados</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
       {/* MODAL: ADMIN - CRIAR NOVO USUÁRIO */}
       {/* ========================================================================= */}
       {isCreatingUser && (
         <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
-          <div className="bg-[#140f26] border border-amber-500/40 rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl shadow-purple-950 animate-in fade-in">
-            <div className="p-5 border-b border-amber-500/30 bg-[#1c1533] flex items-center justify-between">
+          <div className={`border rounded-3xl w-full max-w-2xl overflow-hidden shadow-2xl animate-in fade-in ${
+            isDark ? 'bg-[#140f26] border-amber-500/40 shadow-purple-950' : 'bg-white border-amber-400 shadow-slate-900/20'
+          }`}>
+            <div className={`p-5 border-b flex items-center justify-between ${
+              isDark ? 'border-amber-500/30 bg-[#1c1533]' : 'border-amber-200 bg-amber-50/70'
+            }`}>
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-300">
+                <div className={`w-8 h-8 rounded-xl border flex items-center justify-center ${
+                  isDark ? 'bg-amber-500/20 border-amber-500/40 text-amber-300' : 'bg-amber-100 border-amber-400 text-amber-800'
+                }`}>
                   <UserPlus className="w-4 h-4" />
                 </div>
-                <h3 className="text-sm font-bold text-white">Criar Novo Usuário (Admin)</h3>
+                <h3 className={`text-sm font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>Criar Novo Usuário (Admin)</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setIsCreatingUser(false)}
-                className="p-1.5 text-zinc-400 hover:text-white rounded-lg cursor-pointer"
+                className={`p-1.5 rounded-lg cursor-pointer ${isDark ? 'text-zinc-400 hover:text-white' : 'text-slate-400 hover:text-slate-800'}`}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1671,7 +2074,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             <form onSubmit={handleAdminCreateUserSubmit} className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-medium text-zinc-300 mb-1">
+                  <label className={`block text-[11px] font-medium mb-1 ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>
                     Nome de Usuário * (Login)
                   </label>
                   <input
@@ -1680,12 +2083,14 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     placeholder="Ex: inspetor_carlos"
                     value={newAdminUsername}
                     onChange={(e) => setNewAdminUsername(e.target.value)}
-                    className="w-full bg-[#0d0a18] border border-purple-900/60 focus:border-amber-500 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
+                    className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none ${
+                      isDark ? 'bg-[#0d0a18] border-purple-900/60 focus:border-amber-500 text-white' : 'bg-slate-50 border-slate-300 focus:border-amber-500 text-slate-900'
+                    }`}
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-medium text-zinc-300 mb-1">
+                  <label className={`block text-[11px] font-medium mb-1 ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>
                     Nome Completo *
                   </label>
                   <input
@@ -1694,14 +2099,16 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     placeholder="Ex: Carlos Eduardo de Lima"
                     value={newAdminDisplayName}
                     onChange={(e) => setNewAdminDisplayName(e.target.value)}
-                    className="w-full bg-[#0d0a18] border border-purple-900/60 focus:border-amber-500 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
+                    className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none ${
+                      isDark ? 'bg-[#0d0a18] border-purple-900/60 focus:border-amber-500 text-white' : 'bg-slate-50 border-slate-300 focus:border-amber-500 text-slate-900'
+                    }`}
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-medium text-zinc-300 mb-1">
+                  <label className={`block text-[11px] font-medium mb-1 ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>
                     E-mail de Acesso *
                   </label>
                   <input
@@ -1710,28 +2117,57 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     placeholder="carlos@exemplo.com"
                     value={newAdminEmail}
                     onChange={(e) => setNewAdminEmail(e.target.value)}
-                    className="w-full bg-[#0d0a18] border border-purple-900/60 focus:border-amber-500 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
+                    className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none ${
+                      isDark ? 'bg-[#0d0a18] border-purple-900/60 focus:border-amber-500 text-white' : 'bg-slate-50 border-slate-300 focus:border-amber-500 text-slate-900'
+                    }`}
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-medium text-zinc-300 mb-1">
-                    Senha Inicial *
+                  <label className={`block text-[11px] font-medium mb-1 ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>
+                    E-mail Institucional
                   </label>
                   <input
-                    type="password"
-                    required
-                    placeholder="Defina a senha de acesso"
-                    value={newAdminPassword}
-                    onChange={(e) => setNewAdminPassword(e.target.value)}
-                    className="w-full bg-[#0d0a18] border border-purple-900/60 focus:border-amber-500 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
+                    type="email"
+                    placeholder="carlos@policiacivil.ce.gov.br"
+                    value={newAdminInstitutionalEmail}
+                    onChange={(e) => setNewAdminInstitutionalEmail(e.target.value)}
+                    className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none ${
+                      isDark ? 'bg-[#0d0a18] border-purple-900/60 focus:border-amber-500 text-white' : 'bg-slate-50 border-slate-300 focus:border-amber-500 text-slate-900'
+                    }`}
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-medium text-zinc-300 mb-1">
+                  <label className={`block text-[11px] font-medium mb-1 ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>
+                    Senha Inicial *
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showNewAdminPassword ? 'text' : 'password'}
+                      required
+                      placeholder="Defina a senha de acesso"
+                      value={newAdminPassword}
+                      onChange={(e) => setNewAdminPassword(e.target.value)}
+                      className={`w-full border rounded-xl px-3 pr-9 py-2 text-xs focus:outline-none ${
+                        isDark ? 'bg-[#0d0a18] border-purple-900/60 focus:border-amber-500 text-white' : 'bg-slate-50 border-slate-300 focus:border-amber-500 text-slate-900'
+                      }`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewAdminPassword(!showNewAdminPassword)}
+                      className={`absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer ${isDark ? 'text-zinc-400 hover:text-white' : 'text-slate-400 hover:text-slate-700'}`}
+                      title={showNewAdminPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                    >
+                      {showNewAdminPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label className={`block text-[11px] font-medium mb-1 ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>
                     Cargo / Função
                   </label>
                   <input
@@ -1739,7 +2175,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     list="admin-cargo-list"
                     value={newAdminCargo}
                     onChange={(e) => setNewAdminCargo(e.target.value)}
-                    className="w-full bg-[#0d0a18] border border-purple-900/60 focus:border-amber-500 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
+                    className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none ${
+                      isDark ? 'bg-[#0d0a18] border-purple-900/60 focus:border-amber-500 text-white' : 'bg-slate-50 border-slate-300 focus:border-amber-500 text-slate-900'
+                    }`}
                   />
                   <datalist id="admin-cargo-list">
                     {CARGO_SUGGESTIONS.map((c, i) => (
@@ -1747,9 +2185,26 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     ))}
                   </datalist>
                 </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className={`block text-[11px] font-medium mb-1 ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>
+                    Matrícula Funcional
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Ex: 123.456-7"
+                    value={newAdminRegistration}
+                    onChange={(e) => setNewAdminRegistration(e.target.value)}
+                    className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none ${
+                      isDark ? 'bg-[#0d0a18] border-purple-900/60 focus:border-amber-500 text-white' : 'bg-slate-50 border-slate-300 focus:border-amber-500 text-slate-900'
+                    }`}
+                  />
+                </div>
 
                 <div>
-                  <label className="block text-[11px] font-medium text-zinc-300 mb-1">
+                  <label className={`block text-[11px] font-medium mb-1 ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>
                     Telefone / WhatsApp
                   </label>
                   <input
@@ -1757,26 +2212,96 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     placeholder="(85) 3101-2830"
                     value={newAdminPhone}
                     onChange={(e) => setNewAdminPhone(e.target.value)}
-                    className="w-full bg-[#0d0a18] border border-purple-900/60 focus:border-amber-500 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
+                    className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none ${
+                      isDark ? 'bg-[#0d0a18] border-purple-900/60 focus:border-amber-500 text-white' : 'bg-slate-50 border-slate-300 focus:border-amber-500 text-slate-900'
+                    }`}
                   />
                 </div>
               </div>
 
-              <div>
-                <label className="block text-[11px] font-medium text-zinc-300 mb-1">
-                  Lotação / Delegacia
-                </label>
-                <input
-                  type="text"
-                  value={newAdminUnit}
-                  onChange={(e) => setNewAdminUnit(e.target.value)}
-                  className="w-full bg-[#0d0a18] border border-purple-900/60 focus:border-amber-500 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className={`block text-[11px] font-medium mb-1 ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>
+                    Lotação / Delegacia
+                  </label>
+                  <input
+                    type="text"
+                    value={newAdminUnit}
+                    onChange={(e) => setNewAdminUnit(e.target.value)}
+                    className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none ${
+                      isDark ? 'bg-[#0d0a18] border-purple-900/60 focus:border-amber-500 text-white' : 'bg-slate-50 border-slate-300 focus:border-amber-500 text-slate-900'
+                    }`}
+                  />
+                </div>
+
+                <div>
+                  <label className={`block text-[11px] font-medium mb-1 ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>
+                    Setor / Cartório
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Ex: Cartório de Oitivas"
+                    value={newAdminDepartment}
+                    onChange={(e) => setNewAdminDepartment(e.target.value)}
+                    className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none ${
+                      isDark ? 'bg-[#0d0a18] border-purple-900/60 focus:border-amber-500 text-white' : 'bg-slate-50 border-slate-300 focus:border-amber-500 text-slate-900'
+                    }`}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className={`block text-[11px] font-medium mb-1 ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>
+                    URL da Foto de Perfil (Opcional)
+                  </label>
+                  <input
+                    type="url"
+                    placeholder="https://..."
+                    value={newAdminPhotoURL}
+                    onChange={(e) => setNewAdminPhotoURL(e.target.value)}
+                    className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none ${
+                      isDark ? 'bg-[#0d0a18] border-purple-900/60 focus:border-amber-500 text-white' : 'bg-slate-50 border-slate-300 focus:border-amber-500 text-slate-900'
+                    }`}
+                  />
+                </div>
+
+                <div>
+                  <label className={`block text-[11px] font-medium mb-1 ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>
+                    Tema Inicial Preferido
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setNewAdminPreferredTheme('dark')}
+                      className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl border text-xs font-semibold cursor-pointer transition-all ${
+                        newAdminPreferredTheme === 'dark'
+                          ? 'bg-purple-900/60 border-purple-400 text-white'
+                          : isDark ? 'bg-[#0d0a18] border-purple-900/50 text-zinc-400' : 'bg-slate-50 border-slate-300 text-slate-600'
+                      }`}
+                    >
+                      <Moon className="w-3.5 h-3.5" />
+                      <span>Escuro</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setNewAdminPreferredTheme('light')}
+                      className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl border text-xs font-semibold cursor-pointer transition-all ${
+                        newAdminPreferredTheme === 'light'
+                          ? 'bg-amber-100 border-amber-500 text-amber-950'
+                          : isDark ? 'bg-[#0d0a18] border-purple-900/50 text-zinc-400' : 'bg-slate-50 border-slate-300 text-slate-600'
+                      }`}
+                    >
+                      <Sun className="w-3.5 h-3.5" />
+                      <span>Claro</span>
+                    </button>
+                  </div>
+                </div>
               </div>
 
               {/* Seletor de Papel / Permissão do Usuário */}
               <div className="pt-1 space-y-2">
-                <label className="block text-[11px] font-semibold text-zinc-300">
+                <label className={`block text-[11px] font-semibold ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>
                   Perfil de Acesso no Sistema *
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -1790,15 +2315,15 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     }}
                     className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
                       newAdminRole === 'user'
-                        ? 'bg-purple-900/50 border-purple-400 text-white shadow-md'
-                        : 'bg-[#0d0a18] border-purple-900/50 text-zinc-300 hover:border-purple-600/60'
+                        ? isDark ? 'bg-purple-900/50 border-purple-400 text-white shadow-md' : 'bg-purple-100 border-purple-500 text-purple-950 shadow-sm'
+                        : isDark ? 'bg-[#0d0a18] border-purple-900/50 text-zinc-300 hover:border-purple-600/60' : 'bg-slate-50 border-slate-300 text-slate-700 hover:border-purple-400'
                     }`}
                   >
                     <div className="flex items-center gap-1.5 text-xs font-bold">
                       <User className="w-3.5 h-3.5 text-purple-400" />
                       <span>Usuário Padrão</span>
                     </div>
-                    <p className="text-[10px] text-zinc-400 mt-0.5 leading-tight">Cria e edita as próprias oitivas.</p>
+                    <p className={`text-[10px] mt-0.5 leading-tight ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>Cria e edita as próprias oitivas.</p>
                   </button>
 
                   <button
@@ -1811,15 +2336,15 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     }}
                     className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
                       newAdminRole === 'viewer'
-                        ? 'bg-sky-950/70 border-sky-400 text-white shadow-md'
-                        : 'bg-[#0d0a18] border-purple-900/50 text-zinc-300 hover:border-sky-500/60'
+                        ? isDark ? 'bg-sky-950/70 border-sky-400 text-white shadow-md' : 'bg-sky-100 border-sky-500 text-sky-950 shadow-sm'
+                        : isDark ? 'bg-[#0d0a18] border-purple-900/50 text-zinc-300 hover:border-sky-500/60' : 'bg-slate-50 border-slate-300 text-slate-700 hover:border-sky-400'
                     }`}
                   >
                     <div className="flex items-center gap-1.5 text-xs font-bold">
                       <Eye className="w-3.5 h-3.5 text-sky-400" />
                       <span>Visualizador</span>
                     </div>
-                    <p className="text-[10px] text-zinc-400 mt-0.5 leading-tight">Vê tudo, pesquisa e imprime (sem editar).</p>
+                    <p className={`text-[10px] mt-0.5 leading-tight ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>Vê tudo, pesquisa e imprime (sem editar).</p>
                   </button>
 
                   <button
@@ -1832,24 +2357,26 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     }}
                     className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
                       newAdminRole === 'admin'
-                        ? 'bg-amber-950/50 border-amber-400 text-white shadow-md'
-                        : 'bg-[#0d0a18] border-purple-900/50 text-zinc-300 hover:border-amber-500/60'
+                        ? isDark ? 'bg-amber-950/50 border-amber-400 text-white shadow-md' : 'bg-amber-100 border-amber-500 text-amber-950 shadow-sm'
+                        : isDark ? 'bg-[#0d0a18] border-purple-900/50 text-zinc-300 hover:border-amber-500/60' : 'bg-slate-50 border-slate-300 text-slate-700 hover:border-amber-400'
                     }`}
                   >
                     <div className="flex items-center gap-1.5 text-xs font-bold">
                       <Shield className="w-3.5 h-3.5 text-amber-400" />
                       <span>Administrador</span>
                     </div>
-                    <p className="text-[10px] text-zinc-400 mt-0.5 leading-tight">Poder total e gestão de usuários.</p>
+                    <p className={`text-[10px] mt-0.5 leading-tight ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>Poder total e gestão de usuários.</p>
                   </button>
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-purple-900/30">
+              <div className={`flex items-center justify-end gap-2.5 pt-3 border-t ${isDark ? 'border-purple-900/30' : 'border-slate-200'}`}>
                 <button
                   type="button"
                   onClick={() => setIsCreatingUser(false)}
-                  className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs cursor-pointer"
+                  className={`px-4 py-2 rounded-xl text-xs cursor-pointer ${
+                    isDark ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-300' : 'bg-slate-200 hover:bg-slate-300 text-slate-800'
+                  }`}
                 >
                   Cancelar
                 </button>
@@ -1868,34 +2395,113 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
       )}
 
       {/* ========================================================================= */}
-      {/* MODAL: ADMIN - EDITAR USUÁRIO */}
+      {/* MODAL: ADMIN - EDITAR TODOS OS DADOS DO USUÁRIO */}
       {/* ========================================================================= */}
       {editingTargetUser && (
         <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
-          <div className="bg-[#140f26] border border-purple-500/40 rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl shadow-purple-950 animate-in fade-in">
-            <div className="p-5 border-b border-purple-500/30 bg-[#1c1533] flex items-center justify-between">
+          <div className={`border rounded-3xl w-full max-w-2xl overflow-hidden shadow-2xl animate-in fade-in ${
+            isDark ? 'bg-[#140f26] border-purple-500/40 shadow-purple-950' : 'bg-white border-purple-300 shadow-slate-900/20'
+          }`}>
+            <div className={`p-5 border-b flex items-center justify-between ${
+              isDark ? 'border-purple-500/30 bg-[#1c1533]' : 'border-slate-200 bg-slate-50'
+            }`}>
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-purple-500/20 border border-purple-500/40 flex items-center justify-center text-purple-300">
+                <div className={`w-8 h-8 rounded-xl border flex items-center justify-center ${
+                  isDark ? 'bg-purple-500/20 border-purple-500/40 text-purple-300' : 'bg-purple-100 border-purple-300 text-purple-700'
+                }`}>
                   <Edit3 className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-white">Editar Usuário</h3>
-                  <p className="text-[11px] text-purple-300/70">UID: {editingTargetUser.uid}</p>
+                  <h3 className={`text-sm font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                    Editar Todos os Dados Cadastrais
+                  </h3>
+                  <p className={`text-[11px] font-mono ${isDark ? 'text-purple-300/70' : 'text-purple-700'}`}>
+                    UID: {editingTargetUser.uid}
+                  </p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setEditingTargetUser(null)}
-                className="p-1.5 text-zinc-400 hover:text-white rounded-lg cursor-pointer"
+                className={`p-1.5 rounded-lg cursor-pointer ${isDark ? 'text-zinc-400 hover:text-white' : 'text-slate-400 hover:text-slate-800'}`}
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleAdminEditUserSubmit} className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+            <form onSubmit={handleAdminEditUserSubmit} className="p-5 space-y-4 max-h-[78vh] overflow-y-auto">
+              {/* Foto / Avatar do Usuário */}
+              <div className={`p-3.5 rounded-2xl border space-y-3 ${
+                isDark ? 'bg-[#0d0a18] border-purple-900/50' : 'bg-slate-50 border-slate-200'
+              }`}>
+                <div className="flex items-center justify-between gap-2">
+                  <label className={`text-[11px] font-semibold flex items-center gap-1.5 ${isDark ? 'text-purple-200' : 'text-purple-800'}`}>
+                    <Camera className="w-3.5 h-3.5 text-purple-400" />
+                    <span>Foto / Avatar do Usuário</span>
+                  </label>
+                  {editAdminPhotoURL && (
+                    <button
+                      type="button"
+                      onClick={() => setEditAdminPhotoURL('')}
+                      className={`text-[10px] font-semibold px-2 py-0.5 rounded-lg border cursor-pointer ${
+                        isDark ? 'bg-rose-950/50 text-rose-300 border-rose-700/40 hover:bg-rose-900/50' : 'bg-rose-50 text-rose-700 border-rose-300 hover:bg-rose-100'
+                      }`}
+                    >
+                      Remover Foto
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+                  {editAdminPhotoURL ? (
+                    <img
+                      src={editAdminPhotoURL}
+                      alt=""
+                      className="w-12 h-12 rounded-xl object-cover border border-purple-500/40 shrink-0"
+                    />
+                  ) : (
+                    <div className={`w-12 h-12 rounded-xl flex items-center justify-center font-bold text-xs border shrink-0 ${
+                      isDark ? 'bg-purple-950/80 border-purple-500/40 text-purple-300' : 'bg-purple-100 border-purple-300 text-purple-800'
+                    }`}>
+                      {editAdminDisplayName ? editAdminDisplayName.substring(0, 2).toUpperCase() : 'US'}
+                    </div>
+                  )}
+
+                  <div className="flex-1 w-full space-y-2">
+                    <input
+                      type="url"
+                      placeholder="Cole a URL da imagem ou escolha um avatar abaixo..."
+                      value={editAdminPhotoURL}
+                      onChange={(e) => setEditAdminPhotoURL(e.target.value)}
+                      className={`w-full border rounded-xl px-3 py-1.5 text-xs focus:outline-none ${
+                        isDark ? 'bg-[#140f26] border-purple-900/60 focus:border-purple-500 text-white' : 'bg-white border-slate-300 focus:border-purple-500 text-slate-900'
+                      }`}
+                    />
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {PRESET_AVATARS.map((preset) => (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => setEditAdminPhotoURL(preset.url)}
+                          className={`flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[10px] font-medium cursor-pointer transition-colors ${
+                            editAdminPhotoURL === preset.url
+                              ? isDark ? 'bg-purple-700/50 border-purple-400 text-white' : 'bg-purple-100 border-purple-500 text-purple-900'
+                              : isDark ? 'bg-[#161128] border-purple-900/40 text-zinc-300 hover:border-purple-500/50' : 'bg-white border-slate-200 text-slate-700 hover:border-purple-300'
+                          }`}
+                        >
+                          <img src={preset.url} alt="" className="w-4 h-4 rounded-full object-cover" />
+                          <span>{preset.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Identidade & Login */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-medium text-zinc-300 mb-1">
+                  <label className={`block text-[11px] font-medium mb-1 ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>
                     Nome Completo *
                   </label>
                   <input
@@ -1903,12 +2509,14 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     required
                     value={editAdminDisplayName}
                     onChange={(e) => setEditAdminDisplayName(e.target.value)}
-                    className="w-full bg-[#0d0a18] border border-purple-900/60 focus:border-purple-500 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
+                    className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none ${
+                      isDark ? 'bg-[#0d0a18] border-purple-900/60 focus:border-purple-500 text-white' : 'bg-slate-50 border-slate-300 focus:border-purple-500 text-slate-900'
+                    }`}
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-medium text-zinc-300 mb-1">
+                  <label className={`block text-[11px] font-medium mb-1 ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>
                     Nome de Usuário * (Login)
                   </label>
                   <input
@@ -1916,96 +2524,201 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     required
                     value={editAdminUsername}
                     onChange={(e) => setEditAdminUsername(e.target.value)}
-                    className="w-full bg-[#0d0a18] border border-purple-900/60 focus:border-purple-500 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
+                    className={`w-full border rounded-xl px-3 py-2 text-xs font-mono focus:outline-none ${
+                      isDark ? 'bg-[#0d0a18] border-purple-900/60 focus:border-purple-500 text-white' : 'bg-slate-50 border-slate-300 focus:border-purple-500 text-slate-900'
+                    }`}
                   />
                 </div>
               </div>
 
+              {/* E-mails */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-medium text-zinc-300 mb-1">
-                    E-mail
+                  <label className={`block text-[11px] font-medium mb-1 ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>
+                    E-mail de Acesso / Recuperação
                   </label>
                   <input
                     type="email"
                     value={editAdminEmail}
                     onChange={(e) => setEditAdminEmail(e.target.value)}
-                    className="w-full bg-[#0d0a18] border border-purple-900/60 focus:border-purple-500 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
+                    className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none ${
+                      isDark ? 'bg-[#0d0a18] border-purple-900/60 focus:border-purple-500 text-white' : 'bg-slate-50 border-slate-300 focus:border-purple-500 text-slate-900'
+                    }`}
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-medium text-zinc-300 mb-1">
-                    Cargo / Função
+                  <label className={`block text-[11px] font-medium mb-1 ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>
+                    E-mail Institucional
                   </label>
                   <input
-                    type="text"
-                    value={editAdminCargo}
-                    onChange={(e) => setEditAdminCargo(e.target.value)}
-                    className="w-full bg-[#0d0a18] border border-purple-900/60 focus:border-purple-500 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
+                    type="email"
+                    placeholder="servidor@policiacivil.ce.gov.br"
+                    value={editAdminInstitutionalEmail}
+                    onChange={(e) => setEditAdminInstitutionalEmail(e.target.value)}
+                    className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none ${
+                      isDark ? 'bg-[#0d0a18] border-purple-900/60 focus:border-purple-500 text-white' : 'bg-slate-50 border-slate-300 focus:border-purple-500 text-slate-900'
+                    }`}
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Cargo, Matrícula, Telefone */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-[11px] font-medium text-zinc-300 mb-1">
+                  <label className={`block text-[11px] font-medium mb-1 ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>
+                    Cargo / Função
+                  </label>
+                  <input
+                    type="text"
+                    list="admin-edit-cargo-list"
+                    value={editAdminCargo}
+                    onChange={(e) => setEditAdminCargo(e.target.value)}
+                    className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none ${
+                      isDark ? 'bg-[#0d0a18] border-purple-900/60 focus:border-purple-500 text-white' : 'bg-slate-50 border-slate-300 focus:border-purple-500 text-slate-900'
+                    }`}
+                  />
+                  <datalist id="admin-edit-cargo-list">
+                    {CARGO_SUGGESTIONS.map((c, i) => (
+                      <option key={i} value={c} />
+                    ))}
+                  </datalist>
+                </div>
+
+                <div>
+                  <label className={`block text-[11px] font-medium mb-1 ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>
                     Matrícula Funcional
                   </label>
                   <input
                     type="text"
+                    placeholder="Ex: 123.456-7"
                     value={editAdminRegistration}
                     onChange={(e) => setEditAdminRegistration(e.target.value)}
-                    className="w-full bg-[#0d0a18] border border-purple-900/60 focus:border-purple-500 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
+                    className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none ${
+                      isDark ? 'bg-[#0d0a18] border-purple-900/60 focus:border-purple-500 text-white' : 'bg-slate-50 border-slate-300 focus:border-purple-500 text-slate-900'
+                    }`}
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-medium text-zinc-300 mb-1">
-                    Telefone
+                  <label className={`block text-[11px] font-medium mb-1 ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>
+                    Telefone / WhatsApp
                   </label>
                   <input
                     type="text"
                     value={editAdminPhone}
                     onChange={(e) => setEditAdminPhone(e.target.value)}
-                    className="w-full bg-[#0d0a18] border border-purple-900/60 focus:border-purple-500 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
+                    className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none ${
+                      isDark ? 'bg-[#0d0a18] border-purple-900/60 focus:border-purple-500 text-white' : 'bg-slate-50 border-slate-300 focus:border-purple-500 text-slate-900'
+                    }`}
                   />
                 </div>
               </div>
 
-              <div>
-                <label className="block text-[11px] font-medium text-zinc-300 mb-1">
-                  Lotação / Delegacia
-                </label>
-                <input
-                  type="text"
-                  value={editAdminUnit}
-                  onChange={(e) => setEditAdminUnit(e.target.value)}
-                  className="w-full bg-[#0d0a18] border border-purple-900/60 focus:border-purple-500 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
-                />
+              {/* Lotação & Setor/Cartório */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className={`block text-[11px] font-medium mb-1 ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>
+                    Lotação / Delegacia
+                  </label>
+                  <input
+                    type="text"
+                    value={editAdminUnit}
+                    onChange={(e) => setEditAdminUnit(e.target.value)}
+                    className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none ${
+                      isDark ? 'bg-[#0d0a18] border-purple-900/60 focus:border-purple-500 text-white' : 'bg-slate-50 border-slate-300 focus:border-purple-500 text-slate-900'
+                    }`}
+                  />
+                </div>
+
+                <div>
+                  <label className={`block text-[11px] font-medium mb-1 ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>
+                    Setor / Cartório
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Ex: Cartório de Oitivas"
+                    value={editAdminDepartment}
+                    onChange={(e) => setEditAdminDepartment(e.target.value)}
+                    className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none ${
+                      isDark ? 'bg-[#0d0a18] border-purple-900/60 focus:border-purple-500 text-white' : 'bg-slate-50 border-slate-300 focus:border-purple-500 text-slate-900'
+                    }`}
+                  />
+                </div>
               </div>
 
-              {/* Redefinição de Senha deste Usuário pelo Admin */}
-              <div className="p-3 bg-purple-950/30 border border-purple-900/50 rounded-2xl space-y-1.5">
-                <label className="block text-[11px] font-semibold text-purple-200 flex items-center gap-1.5">
-                  <KeyRound className="w-3.5 h-3.5 text-purple-400" />
-                  <span>Redefinir Senha deste Usuário (Opcional)</span>
-                </label>
-                <input
-                  type="password"
-                  placeholder="Deixe em branco para manter a senha atual"
-                  value={editAdminNewPassword}
-                  onChange={(e) => setEditAdminNewPassword(e.target.value)}
-                  className="w-full bg-[#0d0a18] border border-purple-900/60 focus:border-purple-500 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
-                />
-                <span className="text-[10px] text-zinc-400 block">
-                  Se preenchido, a nova senha entrará em vigor imediatamente.
-                </span>
+              {/* Preferência de Tema & Redefinição de Senha */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className={`p-3 border rounded-2xl space-y-2 ${
+                  isDark ? 'bg-[#0d0a18] border-purple-900/50' : 'bg-slate-50 border-slate-200'
+                }`}>
+                  <label className={`block text-[11px] font-semibold ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>
+                    Tema Preferido na Nuvem
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setEditAdminPreferredTheme('dark')}
+                      className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl border text-xs font-semibold cursor-pointer transition-all ${
+                        editAdminPreferredTheme === 'dark'
+                          ? 'bg-purple-900/60 border-purple-400 text-white'
+                          : isDark ? 'bg-[#161128] border-purple-900/50 text-zinc-400' : 'bg-white border-slate-300 text-slate-600'
+                      }`}
+                    >
+                      <Moon className="w-3.5 h-3.5" />
+                      <span>Modo Escuro</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditAdminPreferredTheme('light')}
+                      className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl border text-xs font-semibold cursor-pointer transition-all ${
+                        editAdminPreferredTheme === 'light'
+                          ? 'bg-amber-100 border-amber-500 text-amber-950'
+                          : isDark ? 'bg-[#161128] border-purple-900/50 text-zinc-400' : 'bg-white border-slate-300 text-slate-600'
+                      }`}
+                    >
+                      <Sun className="w-3.5 h-3.5" />
+                      <span>Modo Claro</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Redefinição de Senha deste Usuário pelo Admin */}
+                <div className={`p-3 border rounded-2xl space-y-1.5 ${
+                  isDark ? 'bg-purple-950/30 border-purple-900/50' : 'bg-purple-50 border-purple-200'
+                }`}>
+                  <label className={`block text-[11px] font-semibold flex items-center gap-1.5 ${isDark ? 'text-purple-200' : 'text-purple-900'}`}>
+                    <KeyRound className="w-3.5 h-3.5 text-purple-400" />
+                    <span>Redefinir Senha (Opcional)</span>
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showEditAdminPassword ? 'text' : 'password'}
+                      placeholder="Vazio = manter senha atual"
+                      value={editAdminNewPassword}
+                      onChange={(e) => setEditAdminNewPassword(e.target.value)}
+                      className={`w-full border rounded-xl px-3 pr-9 py-2 text-xs focus:outline-none ${
+                        isDark ? 'bg-[#0d0a18] border-purple-900/60 focus:border-purple-500 text-white' : 'bg-white border-purple-300 focus:border-purple-500 text-slate-900'
+                      }`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowEditAdminPassword(!showEditAdminPassword)}
+                      className={`absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer ${isDark ? 'text-zinc-400 hover:text-white' : 'text-slate-400 hover:text-slate-700'}`}
+                      title={showEditAdminPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                    >
+                      {showEditAdminPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    </button>
+                  </div>
+                  <span className={`text-[10px] block ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>
+                    Se preenchido, a nova senha vale imediatamente.
+                  </span>
+                </div>
               </div>
 
               {/* Seletor de Papel do Usuário */}
               <div className="space-y-2">
-                <label className="block text-[11px] font-semibold text-zinc-300">
+                <label className={`block text-[11px] font-semibold ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>
                   Perfil de Acesso no Sistema *
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -2014,15 +2727,15 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     onClick={() => setEditAdminRole('user')}
                     className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
                       editAdminRole === 'user'
-                        ? 'bg-purple-900/50 border-purple-400 text-white shadow-md'
-                        : 'bg-[#0d0a18] border-purple-900/50 text-zinc-300 hover:border-purple-600/60'
+                        ? isDark ? 'bg-purple-900/50 border-purple-400 text-white shadow-md' : 'bg-purple-100 border-purple-500 text-purple-950 shadow-sm'
+                        : isDark ? 'bg-[#0d0a18] border-purple-900/50 text-zinc-300 hover:border-purple-600/60' : 'bg-slate-50 border-slate-300 text-slate-700 hover:border-purple-400'
                     }`}
                   >
                     <div className="flex items-center gap-1.5 text-xs font-bold">
                       <User className="w-3.5 h-3.5 text-purple-400" />
                       <span>Usuário Padrão</span>
                     </div>
-                    <p className="text-[10px] text-zinc-400 mt-0.5 leading-tight">Cria e edita as próprias oitivas.</p>
+                    <p className={`text-[10px] mt-0.5 leading-tight ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>Cria e edita as próprias oitivas.</p>
                   </button>
 
                   <button
@@ -2030,15 +2743,15 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     onClick={() => setEditAdminRole('viewer')}
                     className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
                       editAdminRole === 'viewer'
-                        ? 'bg-sky-950/70 border-sky-400 text-white shadow-md'
-                        : 'bg-[#0d0a18] border-purple-900/50 text-zinc-300 hover:border-sky-500/60'
+                        ? isDark ? 'bg-sky-950/70 border-sky-400 text-white shadow-md' : 'bg-sky-100 border-sky-500 text-sky-950 shadow-sm'
+                        : isDark ? 'bg-[#0d0a18] border-purple-900/50 text-zinc-300 hover:border-sky-500/60' : 'bg-slate-50 border-slate-300 text-slate-700 hover:border-sky-400'
                     }`}
                   >
                     <div className="flex items-center gap-1.5 text-xs font-bold">
                       <Eye className="w-3.5 h-3.5 text-sky-400" />
                       <span>Visualizador</span>
                     </div>
-                    <p className="text-[10px] text-zinc-400 mt-0.5 leading-tight">Vê tudo, pesquisa e imprime (sem editar).</p>
+                    <p className={`text-[10px] mt-0.5 leading-tight ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>Vê tudo, pesquisa e imprime (sem editar).</p>
                   </button>
 
                   <button
@@ -2046,20 +2759,48 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     onClick={() => setEditAdminRole('admin')}
                     className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
                       editAdminRole === 'admin'
-                        ? 'bg-amber-950/50 border-amber-400 text-white shadow-md'
-                        : 'bg-[#0d0a18] border-purple-900/50 text-zinc-300 hover:border-amber-500/60'
+                        ? isDark ? 'bg-amber-950/50 border-amber-400 text-white shadow-md' : 'bg-amber-100 border-amber-500 text-amber-950 shadow-sm'
+                        : isDark ? 'bg-[#0d0a18] border-purple-900/50 text-zinc-300 hover:border-amber-500/60' : 'bg-slate-50 border-slate-300 text-slate-700 hover:border-amber-400'
                     }`}
                   >
                     <div className="flex items-center gap-1.5 text-xs font-bold">
                       <Shield className="w-3.5 h-3.5 text-amber-400" />
                       <span>Administrador</span>
                     </div>
-                    <p className="text-[10px] text-zinc-400 mt-0.5 leading-tight">Poder total e gestão de usuários.</p>
+                    <p className={`text-[10px] mt-0.5 leading-tight ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>Poder total e gestão de usuários.</p>
                   </button>
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-purple-900/30">
+              {/* Metadados Cadastrais (Somente Leitura) */}
+              <div className={`p-3 rounded-2xl border text-[11px] grid grid-cols-1 sm:grid-cols-2 gap-2 ${
+                isDark ? 'bg-[#0b0814] border-purple-900/40 text-zinc-400' : 'bg-slate-50 border-slate-200 text-slate-600'
+              }`}>
+                <div className="flex items-center gap-1.5">
+                  <Hash className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                  <span className="truncate">
+                    Provedor: <strong className={isDark ? 'text-zinc-200' : 'text-slate-800'}>{editingTargetUser.authProvider === 'google' ? 'Google' : 'Senha'}</strong>
+                  </span>
+                </div>
+                <div>
+                  Oitivas vinculadas:{' '}
+                  <strong className={isDark ? 'text-emerald-300' : 'text-emerald-700'}>
+                    {loadingTargetOitivasCount
+                      ? 'Consultando...'
+                      : targetUserOitivasCount !== null
+                        ? `${targetUserOitivasCount} oitiva(s)`
+                        : '—'}
+                  </strong>
+                </div>
+                <div>
+                  Cadastro: <strong className={isDark ? 'text-zinc-300' : 'text-slate-700'}>{formatUserTimestamp(editingTargetUser.createdAt)}</strong>
+                </div>
+                <div>
+                  Última alteração: <strong className={isDark ? 'text-zinc-300' : 'text-slate-700'}>{formatUserTimestamp(editingTargetUser.updatedAt)}</strong>
+                </div>
+              </div>
+
+              <div className={`flex items-center justify-end gap-2.5 pt-3 border-t ${isDark ? 'border-purple-900/30' : 'border-slate-200'}`}>
                 <button
                   type="button"
                   onClick={() => setEditingTargetUser(null)}
