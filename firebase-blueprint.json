@@ -41,6 +41,11 @@
           "description": "Matrícula funcional PCCE",
           "maxLength": 50
         },
+        "initials": {
+          "type": "string",
+          "description": "Iniciais personalizadas do servidor para exibição nos PDFs gerados (OIP)",
+          "maxLength": 30
+        },
         "institutionalEmail": {
           "type": "string",
           "description": "E-mail institucional (@policiacivil.ce.gov.br)",

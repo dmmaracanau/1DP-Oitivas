@@ -25,6 +25,7 @@ import {
   formatDateExtenso, 
   formatAddressCompleto, 
   formatDateBR,
+  resolveOipInitials,
   extractOitivaScheduleAttempts,
   OitivaScheduleAttempt
 } from '../utils/formatters';
@@ -320,9 +321,11 @@ export const TermoNaoComparecimentoModal: React.FC<TermoNaoComparecimentoModalPr
     const procedureRef = oitiva.procedureNumber
       ? (oitiva.procedureType ? `${oitiva.procedureType} nº ${oitiva.procedureNumber}` : oitiva.procedureNumber)
       : 'Procedimento Policial';
+    const currentInitials = resolveOipInitials(activeUser, oipName || oitiva.clerkName || 'Policial');
 
     return {
       procedureRef,
+      oipInitials: currentInitials,
       personName: oitiva.personName || 'Não informado',
       cpf: oitiva.cpf,
       rg: oitiva.rg,
@@ -396,7 +399,7 @@ export const TermoNaoComparecimentoModal: React.FC<TermoNaoComparecimentoModalPr
 1ª DELEGACIA METROPOLITANA DE MARACANAÚ
 
 TERMO DE NÃO COMPARECIMENTO
-Procedimento: ${data.procedureRef}
+Procedimento: ${data.procedureRef}${data.oipInitials ? `\nOIP: ${data.oipInitials}` : ''}
 
 Aos ${data.termoDateFormatted}, nesta cidade de Maracanaú/CE, no Cartório da 1ª Delegacia Metropolitana de MaracanaÚ, sob a presidência do(a) Delegado(a) de Polícia Civil ${data.dpcName.toUpperCase()} (${data.dpcMatricula || 'DPC'}), com a presença do(a) Oficial de Investigação Policial (OIP) adiante assinado(a), foi formalmente CERTIFICADA A AUSÊNCIA E NÃO COMPARECIMENTO da pessoa de ${data.personName.toUpperCase()}, CPF: ${data.cpf || 'Não informado'}, qualificada como ${data.role}.
 
@@ -875,6 +878,13 @@ ${data.dpcMatricula ? `Mat. ${data.dpcMatricula}` : ''}                     ${da
                   {oitiva.procedureRef || (oitiva.procedureType ? `PROCEDIMENTO: ${oitiva.procedureType.toUpperCase()} Nº ${oitiva.procedureNumber || 'S/N'}` : (oitiva.procedureNumber ? `PROCEDIMENTO: PROC. Nº ${oitiva.procedureNumber}` : 'PROCEDIMENTO POLICIAL'))}
                 </h4>
               </div>
+
+              {resolveOipInitials(activeUser, oipName || oitiva.clerkName || 'Policial') && (
+                <div className="text-[10.5px] text-black mt-1.5">
+                  <span className="font-bold">OIP: </span>
+                  <span className="font-normal">{resolveOipInitials(activeUser, oipName || oitiva.clerkName || 'Policial')}</span>
+                </div>
+              )}
 
               {/* 3. Opening Paragraph */}
               <p className="text-[10.5px] text-justify leading-relaxed text-black mt-2">

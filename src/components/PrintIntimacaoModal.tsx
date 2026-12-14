@@ -15,7 +15,7 @@ import {
 import { Oitiva, UserProfile } from '../types/oitiva';
 import { 
   formatDateExtenso, 
-  getUserInitials, 
+  resolveOipInitials, 
   formatAddressCompleto,
   calculateAttemptNumber,
   formatIntimationNumberDisplay
@@ -82,8 +82,7 @@ export const PrintIntimacaoModal: React.FC<PrintIntimacaoModalProps> = ({
       setProcedureRef(ref);
 
       // OIP Initials
-      const clerkOrUser = user?.displayName || oitiva.clerkName || 'Policial';
-      setOipInitials(getUserInitials(clerkOrUser));
+      setOipInitials(resolveOipInitials(user, oitiva.clerkName || 'Policial'));
 
       // Intimation Number and Attempt Count
       const initialIntimationNum = formatIntimationNumberDisplay(oitiva.intimationNumber);

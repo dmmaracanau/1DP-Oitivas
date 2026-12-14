@@ -26,7 +26,7 @@ import {
   formatDateBR,
   formatDateExtenso,
   formatAddressCompleto,
-  getUserInitials,
+  resolveOipInitials,
   calculateAttemptNumber,
   formatIntimationNumberDisplay
 } from '../utils/formatters';
@@ -102,8 +102,7 @@ export const WhatsAppShareModal: React.FC<WhatsAppShareModalProps> = ({
         : '';
       setProcedureRef(initialPdfOverrides?.procedureRef ?? computedRef);
 
-      const clerkOrUser = user?.displayName || oitiva.clerkName || 'Policial';
-      setOipInitials(initialPdfOverrides?.oipInitials ?? getUserInitials(clerkOrUser));
+      setOipInitials(initialPdfOverrides?.oipInitials ?? resolveOipInitials(user, oitiva.clerkName || 'Policial'));
       setAddress(initialPdfOverrides?.address ?? formatAddressCompleto(oitiva));
 
       setDate(oitiva.date || '');

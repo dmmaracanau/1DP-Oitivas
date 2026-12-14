@@ -88,6 +88,7 @@ export interface UserProfile {
   isAdmin?: boolean; // Booleano indicando privilégio administrativo
   cargo?: string | null; // Cargo funcional (Ex: Delegado(a), Escrivão(ã), Inspetor(a))
   registrationNumber?: string | null; // Matrícula funcional
+  initials?: string | null; // Iniciais personalizadas para exibição em PDFs (OIP)
   institutionalEmail?: string | null; // E-mail institucional (Ex: @policiacivil.ce.gov.br)
   unitName?: string | null; // Lotação / Delegacia (Ex: "Delegacia Metropolitana de Maracanaú")
   phone?: string | null; // Telefone / WhatsApp de contato

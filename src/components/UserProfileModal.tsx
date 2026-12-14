@@ -44,6 +44,7 @@ import { authService } from '../services/authService';
 import { UnifyDuplicatesModal } from './UnifyDuplicatesModal';
 import { UserBackupPanel } from './UserBackupPanel';
 import { useTheme } from '../context/ThemeContext';
+import { getUserInitials } from '../utils/formatters';
 
 interface UserProfileModalProps {
   isOpen: boolean;
@@ -99,6 +100,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const [displayName, setDisplayName] = useState('');
   const [cargo, setCargo] = useState('');
   const [registrationNumber, setRegistrationNumber] = useState('');
+  const [pdfInitials, setPdfInitials] = useState('');
   const [institutionalEmail, setInstitutionalEmail] = useState('');
   const [unitName, setUnitName] = useState('');
   const [phone, setPhone] = useState('');
@@ -150,6 +152,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const [showNewAdminPassword, setShowNewAdminPassword] = useState(false);
   const [newAdminCargo, setNewAdminCargo] = useState('Inspetor(a) de Polícia');
   const [newAdminRegistration, setNewAdminRegistration] = useState('');
+  const [newAdminInitials, setNewAdminInitials] = useState('');
   const [newAdminUnit, setNewAdminUnit] = useState('1ª Delegacia Metropolitana de Maracanaú');
   const [newAdminPhone, setNewAdminPhone] = useState('(85) 3101-2830');
   const [newAdminDepartment, setNewAdminDepartment] = useState('Cartório de Oitivas');
@@ -170,6 +173,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const [editAdminInstitutionalEmail, setEditAdminInstitutionalEmail] = useState('');
   const [editAdminCargo, setEditAdminCargo] = useState('');
   const [editAdminRegistration, setEditAdminRegistration] = useState('');
+  const [editAdminInitials, setEditAdminInitials] = useState('');
   const [editAdminUnit, setEditAdminUnit] = useState('');
   const [editAdminPhone, setEditAdminPhone] = useState('');
   const [editAdminDepartment, setEditAdminDepartment] = useState('');
@@ -190,6 +194,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
       setDisplayName(user.displayName || '');
       setCargo(user.cargo || 'Inspetor(a) de Polícia');
       setRegistrationNumber(user.registrationNumber || '');
+      setPdfInitials(user.initials?.trim() || getUserInitials(user) || '');
       setInstitutionalEmail(user.institutionalEmail || '');
       setUnitName(user.unitName || '1ª Delegacia Metropolitana de Maracanaú');
       setPhone(user.phone || '');
@@ -247,6 +252,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
         displayName: displayName.trim(),
         cargo: cargo.trim(),
         registrationNumber: registrationNumber.trim(),
+        initials: pdfInitials.trim(),
         institutionalEmail: institutionalEmail.trim(),
         unitName: unitName.trim(),
         phone: phone.trim(),
@@ -381,6 +387,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     setShowNewAdminPassword(false);
     setNewAdminCargo('Inspetor(a) de Polícia');
     setNewAdminRegistration('');
+    setNewAdminInitials('');
     setNewAdminUnit('1ª Delegacia Metropolitana de Maracanaú');
     setNewAdminPhone('(85) 3101-2830');
     setNewAdminDepartment('Cartório de Oitivas');
@@ -408,6 +415,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
         password: newAdminPassword,
         cargo: newAdminCargo.trim(),
         registrationNumber: newAdminRegistration.trim(),
+        initials: newAdminInitials.trim(),
         unitName: newAdminUnit.trim(),
         phone: newAdminPhone.trim(),
         department: newAdminDepartment.trim(),
@@ -436,6 +444,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     setEditAdminInstitutionalEmail(targetUser.institutionalEmail || '');
     setEditAdminCargo(targetUser.cargo || 'Inspetor(a) de Polícia');
     setEditAdminRegistration(targetUser.registrationNumber || '');
+    setEditAdminInitials(targetUser.initials?.trim() || getUserInitials(targetUser) || '');
     setEditAdminUnit(targetUser.unitName || '1ª Delegacia Metropolitana de Maracanaú');
     setEditAdminPhone(targetUser.phone || '');
     setEditAdminDepartment(targetUser.department || 'Cartório de Oitivas');
@@ -467,6 +476,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
         institutionalEmail: editAdminInstitutionalEmail.trim(),
         cargo: editAdminCargo.trim(),
         registrationNumber: editAdminRegistration.trim(),
+        initials: editAdminInitials.trim(),
         unitName: editAdminUnit.trim(),
         phone: editAdminPhone.trim(),
         department: editAdminDepartment.trim(),
@@ -850,7 +860,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-[11px] font-medium text-zinc-300 mb-1">
                     Cargo / Função Policial
@@ -885,6 +895,36 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     onChange={(e) => setRegistrationNumber(e.target.value)}
                     className="w-full bg-[#110d1e] border border-purple-900/50 focus:border-purple-500 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 focus:outline-none disabled:opacity-60"
                   />
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <label className="block text-[11px] font-medium text-zinc-300">
+                      Iniciais nos PDFs (OIP)
+                    </label>
+                    {!isViewerUser && (
+                      <button
+                        type="button"
+                        onClick={() => setPdfInitials(getUserInitials(displayName || username || ''))}
+                        className="text-[10px] font-semibold text-purple-300 hover:text-white underline cursor-pointer"
+                      >
+                        Gerar do nome
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    id="profile-initials"
+                    type="text"
+                    disabled={isViewerUser}
+                    maxLength={30}
+                    placeholder={getUserInitials(displayName || username || 'Policial') || 'Ex: M.V.S'}
+                    value={pdfInitials}
+                    onChange={(e) => setPdfInitials(e.target.value)}
+                    className="w-full bg-[#110d1e] border border-purple-900/50 focus:border-purple-500 rounded-xl px-3.5 py-2.5 text-xs font-mono font-bold text-white placeholder-zinc-500 focus:outline-none disabled:opacity-60"
+                  />
+                  <span className="block text-[10px] text-purple-300/80 mt-1">
+                    Sairá nos PDFs como: <strong className="font-mono text-white">OIP: {pdfInitials.trim() || getUserInitials(displayName || username || 'Policial') || '—'}</strong>
+                  </span>
                 </div>
               </div>
             </div>
@@ -1662,6 +1702,10 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                               </>
                             )}
                             <span>•</span>
+                            <span>
+                              Iniciais PDF: <strong className={`font-mono ${isDark ? 'text-amber-300' : 'text-purple-800'}`}>{u.initials?.trim() || getUserInitials(u) || '—'}</strong>
+                            </span>
+                            <span>•</span>
                             <span className={isDark ? 'text-zinc-300' : 'text-slate-700'}>{u.email || 'Sem e-mail de acesso'}</span>
                             {u.institutionalEmail && u.institutionalEmail !== u.email && (
                               <>
@@ -1960,6 +2004,15 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     <span className={`block text-[10px] ${isDark ? 'text-zinc-500' : 'text-slate-500'}`}>Setor / Cartório</span>
                     <span className={`font-medium ${isDark ? 'text-zinc-200' : 'text-slate-800'}`}>{viewingTargetUser.department || 'Não informado'}</span>
                   </div>
+                  <div className="sm:col-span-2">
+                    <span className={`block text-[10px] ${isDark ? 'text-zinc-500' : 'text-slate-500'}`}>Iniciais para PDFs (OIP)</span>
+                    <span className={`font-mono font-bold ${isDark ? 'text-amber-300' : 'text-purple-800'}`}>
+                      {viewingTargetUser.initials?.trim() || getUserInitials(viewingTargetUser) || 'Não definidas'}
+                    </span>
+                    <span className={`ml-2 text-[10px] ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>
+                      {viewingTargetUser.initials?.trim() ? '(Personalizada)' : '(Gerada automaticamente do nome)'}
+                    </span>
+                  </div>
                 </div>
               </div>
 
@@ -2187,7 +2240,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className={`block text-[11px] font-medium mb-1 ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>
                     Matrícula Funcional
@@ -2198,6 +2251,31 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     value={newAdminRegistration}
                     onChange={(e) => setNewAdminRegistration(e.target.value)}
                     className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none ${
+                      isDark ? 'bg-[#0d0a18] border-purple-900/60 focus:border-amber-500 text-white' : 'bg-slate-50 border-slate-300 focus:border-amber-500 text-slate-900'
+                    }`}
+                  />
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between gap-1 mb-1">
+                    <label className={`block text-[11px] font-medium ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>
+                      Iniciais nos PDFs (OIP)
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setNewAdminInitials(getUserInitials(newAdminDisplayName || newAdminUsername || ''))}
+                      className={`text-[10px] font-semibold underline cursor-pointer ${isDark ? 'text-amber-300 hover:text-amber-200' : 'text-purple-700 hover:text-purple-900'}`}
+                    >
+                      Gerar
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    maxLength={30}
+                    placeholder={getUserInitials(newAdminDisplayName || newAdminUsername) || 'Ex: C.E.L'}
+                    value={newAdminInitials}
+                    onChange={(e) => setNewAdminInitials(e.target.value)}
+                    className={`w-full border rounded-xl px-3 py-2 text-xs font-mono font-bold focus:outline-none ${
                       isDark ? 'bg-[#0d0a18] border-purple-900/60 focus:border-amber-500 text-white' : 'bg-slate-50 border-slate-300 focus:border-amber-500 text-slate-900'
                     }`}
                   />
@@ -2563,8 +2641,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 </div>
               </div>
 
-              {/* Cargo, Matrícula, Telefone */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {/* Cargo, Matrícula, Iniciais PDFs e Telefone */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className={`block text-[11px] font-medium mb-1 ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>
                     Cargo / Função
@@ -2598,6 +2676,35 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                       isDark ? 'bg-[#0d0a18] border-purple-900/60 focus:border-purple-500 text-white' : 'bg-slate-50 border-slate-300 focus:border-purple-500 text-slate-900'
                     }`}
                   />
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <label className={`block text-[11px] font-medium ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>
+                      Iniciais nos PDFs (OIP)
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setEditAdminInitials(getUserInitials(editAdminDisplayName || editAdminUsername || ''))}
+                      className={`text-[10px] font-semibold underline cursor-pointer ${isDark ? 'text-purple-300 hover:text-white' : 'text-purple-700 hover:text-purple-950'}`}
+                    >
+                      Gerar do nome
+                    </button>
+                  </div>
+                  <input
+                    id="admin-edit-user-initials"
+                    type="text"
+                    maxLength={30}
+                    placeholder={getUserInitials(editAdminDisplayName || editAdminUsername) || 'Ex: M.V.S'}
+                    value={editAdminInitials}
+                    onChange={(e) => setEditAdminInitials(e.target.value)}
+                    className={`w-full border rounded-xl px-3 py-2 text-xs font-mono font-bold focus:outline-none ${
+                      isDark ? 'bg-[#0d0a18] border-purple-900/60 focus:border-purple-500 text-white' : 'bg-slate-50 border-slate-300 focus:border-purple-500 text-slate-900'
+                    }`}
+                  />
+                  <span className={`block text-[10px] mt-1 ${isDark ? 'text-purple-300/80' : 'text-purple-700'}`}>
+                    Aplicado em todos os PDFs: <strong className="font-mono">OIP: {editAdminInitials.trim() || getUserInitials(editAdminDisplayName || editAdminUsername || 'Policial') || '—'}</strong>
+                  </span>
                 </div>
 
                 <div>

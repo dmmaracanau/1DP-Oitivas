@@ -203,8 +203,14 @@ export function generateWhatsAppReminder(oitiva: {
   return `https://wa.me/?text=${encodedText}`;
 }
 
-export function getUserInitials(userOrName?: string | { displayName?: string | null; username?: string | null; email?: string | null } | null): string {
+export function getUserInitials(
+  userOrName?: string | { initials?: string | null; displayName?: string | null; username?: string | null; email?: string | null } | null
+): string {
   if (!userOrName) return '';
+  if (typeof userOrName !== 'string') {
+    const customInitials = userOrName.initials?.trim();
+    if (customInitials) return customInitials;
+  }
   let name = '';
   if (typeof userOrName === 'string') {
     name = userOrName;
@@ -219,6 +225,17 @@ export function getUserInitials(userOrName?: string | { displayName?: string | n
     .filter(p => p.length > 0 && !stopwords.has(p.toLowerCase()));
   if (parts.length === 0) return clean.charAt(0).toUpperCase();
   return parts.map(p => p.charAt(0).toUpperCase()).join('.');
+}
+
+export function resolveOipInitials(
+  user?: { initials?: string | null; displayName?: string | null; username?: string | null; email?: string | null } | null,
+  fallbackClerkName?: string | null
+): string {
+  const custom = user?.initials?.trim();
+  if (custom) return custom;
+  const fromUser = getUserInitials(user);
+  if (fromUser) return fromUser;
+  return getUserInitials(fallbackClerkName || 'Policial');
 }
 
 export function formatDateExtenso(dateStr?: string | null): string {

@@ -3,7 +3,7 @@ import { Oitiva, UserProfile } from '../types/oitiva';
 import { 
   formatDateExtenso, 
   formatAddressCompleto, 
-  getUserInitials,
+  resolveOipInitials,
   calculateAttemptNumber,
   formatIntimationNumberDisplay
 } from './formatters';
@@ -30,8 +30,7 @@ export function extractMandadoData(oitiva: Oitiva, user?: UserProfile | null): M
     ? (oitiva.procedureType ? `${oitiva.procedureType} nº ${oitiva.procedureNumber}` : oitiva.procedureNumber)
     : '';
 
-  const clerkOrUser = user?.displayName || oitiva.clerkName || 'Policial';
-  const oip = getUserInitials(clerkOrUser);
+  const oip = resolveOipInitials(user, oitiva.clerkName || 'Policial');
 
   const targetOfficerName = oitiva.officerName || 'Fernando Moretto Nachtigall';
   const allDelegados = delegadoService.getDelegados();
@@ -519,6 +518,7 @@ export interface TermoScheduleAttempt {
 
 export interface TermoNaoComparecimentoPdfData {
   procedureRef: string;
+  oipInitials?: string;
   personName: string;
   cpf?: string;
   rg?: string;
@@ -612,8 +612,21 @@ export async function generateTermoNaoComparecimentoPdf(data: TermoNaoComparecim
   const procTitle = data.procedureRef ? `PROCEDIMENTO: ${data.procedureRef.toUpperCase()}` : 'PROCEDIMENTO POLICIAL';
   doc.text(procTitle, pageWidth / 2, currentY, { align: 'center' });
 
+  // 2.2 OIP Initials (quando configuradas)
+  if (data.oipInitials && data.oipInitials.trim()) {
+    currentY += 6;
+    doc.setFontSize(9.5);
+    doc.setFont('helvetica', 'bold');
+    doc.text('OIP: ', marginX, currentY);
+    const oipLabelWidth = doc.getTextWidth('OIP: ');
+    doc.setFont('helvetica', 'normal');
+    doc.text(data.oipInitials.trim(), marginX + oipLabelWidth, currentY);
+    currentY += 6;
+  } else {
+    currentY += 8;
+  }
+
   // 3. Opening certidão text
-  currentY += 8;
   const termoDataStr = data.termoDateFormatted || data.dateFormatted;
   const timeDisplay = data.timeFormatted ? `${data.timeFormatted}h` : 'horário aprazado';
 

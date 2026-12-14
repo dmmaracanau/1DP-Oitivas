@@ -892,6 +892,7 @@ export default function App() {
         onClose={() => setIsPrintModalOpen(false)}
         oitivas={oitivas}
         currentDate={currentDate}
+        user={user}
         readOnly={isViewer}
         onOpenWorkspaceWithPauta={isViewer ? undefined : (tab) => handleOpenWorkspace(tab)}
       />

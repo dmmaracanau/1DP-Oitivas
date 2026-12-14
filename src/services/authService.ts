@@ -228,6 +228,7 @@ export const authService = {
         role: 'user',
         isAdmin: false,
         unitName: '1ª Delegacia Metropolitana de Maracanaú',
+        initials: '',
         authProvider: auth.currentUser.isAnonymous ? 'anonymous' : 'password'
       };
     }
@@ -316,6 +317,7 @@ export const authService = {
             isAdmin: Boolean(cached?.isAdmin || cached?.role === 'admin'),
             cargo: cached?.cargo || 'Inspetor(a) de Polícia',
             registrationNumber: cached?.registrationNumber || '',
+            initials: cached?.initials || '',
             institutionalEmail: cached?.institutionalEmail || (user.email?.includes('delegacia') ? user.email : ''),
             unitName: cached?.unitName || '1ª Delegacia Metropolitana de Maracanaú',
             phone: cached?.phone || '(85) 3101-2830',
@@ -336,6 +338,7 @@ export const authService = {
                   email: user.email || liveData.email || baseProfile.email,
                   displayName: user.displayName || liveData.displayName || baseProfile.displayName,
                   photoURL: user.photoURL || liveData.photoURL || null,
+                  initials: liveData.initials !== undefined ? (liveData.initials || '') : (baseProfile.initials || ''),
                   role: liveData.role || (liveData.isAdmin ? 'admin' : 'user'),
                   isAdmin: Boolean(liveData.isAdmin || liveData.role === 'admin')
                 };
@@ -407,6 +410,7 @@ export const authService = {
       ...current,
       ...profileData,
       uid: current.uid,
+      initials: profileData.initials !== undefined ? (profileData.initials || '').trim() : (current.initials || ''),
       role: profileData.role !== undefined ? profileData.role : current.role,
       isAdmin: profileData.isAdmin !== undefined ? profileData.isAdmin : current.isAdmin,
       updatedAt: Date.now()
@@ -596,6 +600,7 @@ export const authService = {
       isAdmin: Boolean(existingData.isAdmin || existingData.role === 'admin'),
       cargo: existingData.cargo || 'Escrivão(ã) / Inspetor(a)',
       registrationNumber: existingData.registrationNumber || '',
+      initials: existingData.initials || '',
       institutionalEmail: existingData.institutionalEmail || googleUser?.email || '',
       unitName: existingData.unitName || '1ª Delegacia Metropolitana de Maracanaú',
       phone: existingData.phone || '(85) 3101-2830',
@@ -771,6 +776,7 @@ export const authService = {
           isAdmin: isAdmin,
           cargo: userDocData.cargo || 'Inspetor(a) de Polícia',
           registrationNumber: userDocData.registrationNumber || '',
+          initials: userDocData.initials || '',
           institutionalEmail: userDocData.institutionalEmail || '',
           unitName: userDocData.unitName || '1ª Delegacia Metropolitana de Maracanaú',
           phone: userDocData.phone || '(85) 3101-2830',
@@ -920,6 +926,7 @@ export const authService = {
           ? 'Visualizador (Somente Leitura)'
           : 'Inspetor(a) de Polícia',
       registrationNumber: '',
+      initials: '',
       institutionalEmail: cleanEmail.includes('delegacia') ? cleanEmail : '',
       unitName: '1ª Delegacia Metropolitana de Maracanaú',
       phone: '(85) 3101-2830',
@@ -972,6 +979,7 @@ export const authService = {
           isAdmin: false,
           cargo: 'Equipe de Plantão / Cartório',
           registrationNumber: 'PCCE-PLANTÃO',
+          initials: '',
           institutionalEmail: 'maracanau.plantao@policiacivil.ce.gov.br',
           unitName: '1ª Delegacia Metropolitana de Maracanaú',
           phone: '(85) 3101-2830',
@@ -1107,6 +1115,7 @@ export const authService = {
           isAdmin: isAdmin,
           cargo: data.cargo || 'Inspetor(a) de Polícia',
           registrationNumber: data.registrationNumber || '',
+          initials: data.initials || '',
           institutionalEmail: data.institutionalEmail || '',
           unitName: data.unitName || '1ª Delegacia Metropolitana de Maracanaú',
           phone: data.phone || '',
@@ -1145,6 +1154,7 @@ export const authService = {
           isAdmin: isAdmin,
           cargo: data.cargo || 'Inspetor(a) de Polícia',
           registrationNumber: data.registrationNumber || '',
+          initials: data.initials || '',
           institutionalEmail: data.institutionalEmail || '',
           unitName: data.unitName || '1ª Delegacia Metropolitana de Maracanaú',
           phone: data.phone || '',
@@ -1176,6 +1186,7 @@ export const authService = {
     phone?: string;
     department?: string;
     registrationNumber?: string;
+    initials?: string;
     institutionalEmail?: string;
     photoURL?: string | null;
     preferredTheme?: 'dark' | 'light';
@@ -1230,6 +1241,7 @@ export const authService = {
             : 'Inspetor(a) de Polícia'
       ),
       registrationNumber: userData.registrationNumber?.trim() || '',
+      initials: userData.initials?.trim() || '',
       institutionalEmail: userData.institutionalEmail?.trim() || (cleanEmail.includes('policia') ? cleanEmail : ''),
       unitName: userData.unitName?.trim() || '1ª Delegacia Metropolitana de Maracanaú',
       phone: userData.phone?.trim() || '(85) 3101-2830',
@@ -1335,6 +1347,7 @@ export const authService = {
       photoURL: resolvedPhoto || null,
       cargo: safeUpdates.cargo !== undefined ? safeUpdates.cargo?.trim() || '' : (existing.cargo || ''),
       registrationNumber: safeUpdates.registrationNumber !== undefined ? safeUpdates.registrationNumber?.trim() || '' : (existing.registrationNumber || ''),
+      initials: safeUpdates.initials !== undefined ? (safeUpdates.initials?.trim() || '') : (existing.initials || ''),
       institutionalEmail: safeUpdates.institutionalEmail !== undefined ? safeUpdates.institutionalEmail?.trim() || '' : (existing.institutionalEmail || ''),
       unitName: safeUpdates.unitName !== undefined ? safeUpdates.unitName?.trim() || '' : (existing.unitName || ''),
       phone: safeUpdates.phone !== undefined ? safeUpdates.phone?.trim() || '' : (existing.phone || ''),
@@ -1602,6 +1615,7 @@ export const authService = {
       isAdmin: mergedIsAdmin,
       cargo: options?.customCargo || primaryData.cargo || secondaryDocsData.find(s => s.data.cargo)?.data.cargo || 'Inspetor(a) de Polícia',
       registrationNumber: options?.customRegistration || primaryData.registrationNumber || secondaryDocsData.find(s => s.data.registrationNumber)?.data.registrationNumber || '',
+      initials: primaryData.initials || secondaryDocsData.find(s => s.data.initials)?.data.initials || '',
       institutionalEmail: primaryData.institutionalEmail || secondaryDocsData.find(s => s.data.institutionalEmail)?.data.institutionalEmail || '',
       unitName: options?.customUnitName || primaryData.unitName || secondaryDocsData.find(s => s.data.unitName)?.data.unitName || '1ª Delegacia Metropolitana de Maracanaú',
       phone: options?.customPhone || primaryData.phone || secondaryDocsData.find(s => s.data.phone)?.data.phone || '(85) 3101-2830',

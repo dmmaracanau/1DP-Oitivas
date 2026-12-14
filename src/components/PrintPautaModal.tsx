@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { X, Printer, Calendar, FileText, Download, HardDrive, Mail } from 'lucide-react';
-import { Oitiva } from '../types/oitiva';
-import { formatDateBR } from '../utils/formatters';
+import { Oitiva, UserProfile } from '../types/oitiva';
+import { formatDateBR, resolveOipInitials } from '../utils/formatters';
 import { OfficialCeHeader } from './OfficialCeHeader';
 
 interface PrintPautaModalProps {
@@ -9,6 +9,7 @@ interface PrintPautaModalProps {
   onClose: () => void;
   oitivas: Oitiva[];
   currentDate: Date;
+  user?: UserProfile | null;
   onOpenWorkspaceWithPauta?: (tab: 'drive' | 'gmail') => void;
   readOnly?: boolean;
 }
@@ -18,6 +19,7 @@ export const PrintPautaModal: React.FC<PrintPautaModalProps> = ({
   onClose,
   oitivas,
   currentDate,
+  user,
   onOpenWorkspaceWithPauta,
   readOnly = false
 }) => {
@@ -215,7 +217,9 @@ export const PrintPautaModal: React.FC<PrintPautaModalProps> = ({
               <div className="border-t border-black w-3/4 mx-auto pt-1 font-bold">
                 Escrivão(ã) / Cartório de Oitivas
               </div>
-              <p className="text-[10px] text-zinc-600">Responsável pelo Registro</p>
+              <p className="text-[10px] text-zinc-600">
+                Responsável pelo Registro{user ? ` • OIP: ${resolveOipInitials(user, 'Cartório')}` : ''}
+              </p>
             </div>
           </div>
         </div>
