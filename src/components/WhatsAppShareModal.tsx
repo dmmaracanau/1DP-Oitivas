@@ -215,13 +215,17 @@ export const WhatsAppShareModal: React.FC<WhatsAppShareModalProps> = ({
     }
   };
 
-  const saveIntimationNumberInBackground = async (num: string) => {
+  const saveIntimationNumberInBackground = async (num: string, attempt?: number) => {
     if (oitiva) {
       try {
         const currentUid = oitiva.uid || user?.uid || DEFAULT_SHARED_GUEST_UID;
         await oitivaService.update(
           oitiva.id,
-          { intimationNumber: num, intimationAdditionalInfo: additionalInfo.trim() },
+          {
+            intimationNumber: num,
+            ...(typeof attempt === 'number' && attempt >= 1 ? { attemptNumber: Math.floor(attempt) } : {}),
+            intimationAdditionalInfo: additionalInfo.trim()
+          },
           currentUid
         );
       } catch (err) {
@@ -254,7 +258,7 @@ export const WhatsAppShareModal: React.FC<WhatsAppShareModalProps> = ({
       setIsGeneratingPdf(true);
       setIntimationNumber(num);
       setAttemptNumber(attempt);
-      saveIntimationNumberInBackground(num);
+      saveIntimationNumberInBackground(num, attempt);
 
       const data = getMandadoData(num, attempt);
       const cleanName = data.personName ? data.personName.replace(/[^a-zA-Z0-9]/g, '_') : 'Intimacao';
@@ -292,7 +296,7 @@ export const WhatsAppShareModal: React.FC<WhatsAppShareModalProps> = ({
     setIsGeneratingPdf(true);
     setIntimationNumber(num);
     setAttemptNumber(attempt);
-    saveIntimationNumberInBackground(num);
+    saveIntimationNumberInBackground(num, attempt);
 
     const data = getMandadoData(num, attempt);
     const cleanName = data.personName ? data.personName.replace(/[^a-zA-Z0-9]/g, '_') : 'Intimacao';

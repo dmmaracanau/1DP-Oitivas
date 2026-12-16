@@ -836,6 +836,10 @@ export default function App() {
         onClearOitivaHistory={handleClearOitivaHistory}
         onClearPersonHistory={handleClearPersonHistory}
         onToggleIntimationSent={handleToggleIntimationSent}
+        onUpdateIntimationMeta={async (id, updates) => {
+          await handleUpdateOitivaDirect(id, updates);
+          showToast(`Intimação ${updates.intimationNumber} (${updates.attemptNumber}ª tentativa) salva!`);
+        }}
         onOpenPrint={() => setIsPrintModalOpen(true)}
         onOpenPrintIntimacao={() => {
           if (selectedOitiva) {

@@ -19,10 +19,13 @@ import {
   RotateCcw,
   CheckCircle2,
   Building2,
-  Compass
+  Compass,
+  Hash,
+  Minus,
+  Plus
 } from 'lucide-react';
 import { Oitiva, HearingStatus, HearingRole, ProcedureType, HearingModality, UserProfile } from '../types/oitiva';
-import { formatCPF, formatPhone, getUserInitials } from '../utils/formatters';
+import { formatCPF, formatPhone, getUserInitials, calculateAttemptNumber, formatIntimationNumberDisplay } from '../utils/formatters';
 import { DelegadoSelectorModal } from './DelegadoSelectorModal';
 import { DelegadoInfo, delegadoService } from '../services/delegadoService';
 import { useTheme } from '../context/ThemeContext';
@@ -81,6 +84,8 @@ export const OitivaModal: React.FC<OitivaModalProps> = ({
   const [status, setStatus] = useState<HearingStatus>('Agendada');
   const [notes, setNotes] = useState('');
   const [intimationSent, setIntimationSent] = useState(false);
+  const [intimationNumber, setIntimationNumber] = useState('');
+  const [attemptNumber, setAttemptNumber] = useState<number>(1);
 
   const getDraftKey = () => {
     const uid = user?.uid || 'guest';
@@ -121,6 +126,8 @@ export const OitivaModal: React.FC<OitivaModalProps> = ({
       setStatus(initialData.status || 'Agendada');
       setNotes(initialData.notes || '');
       setIntimationSent(Boolean(initialData.intimationSent));
+      setIntimationNumber(initialData.intimationNumber ? formatIntimationNumberDisplay(initialData.intimationNumber) : '');
+      setAttemptNumber(calculateAttemptNumber(initialData));
     } else {
       setPersonName('');
       setDate(defaultDate || new Date().toISOString().split('T')[0]);
@@ -142,6 +149,8 @@ export const OitivaModal: React.FC<OitivaModalProps> = ({
       setStatus('Agendada');
       setNotes('');
       setIntimationSent(false);
+      setIntimationNumber('');
+      setAttemptNumber(1);
     }
   };
 
@@ -178,6 +187,8 @@ export const OitivaModal: React.FC<OitivaModalProps> = ({
             setStatus(draft.status || 'Agendada');
             setNotes(draft.notes || '');
             setIntimationSent(Boolean(draft.intimationSent));
+            setIntimationNumber(draft.intimationNumber || '');
+            setAttemptNumber(typeof draft.attemptNumber === 'number' && draft.attemptNumber >= 1 ? Math.floor(draft.attemptNumber) : 1);
 
             setHasRecoveredDraft(true);
             const savedTime = draft.savedAt ? new Date(draft.savedAt).toLocaleTimeString('pt-BR') : 'recente';
@@ -214,6 +225,8 @@ export const OitivaModal: React.FC<OitivaModalProps> = ({
           setStatus(initialData.status || 'Agendada');
           setNotes(initialData.notes || '');
           setIntimationSent(Boolean(initialData.intimationSent));
+          setIntimationNumber(initialData.intimationNumber ? formatIntimationNumberDisplay(initialData.intimationNumber) : '');
+          setAttemptNumber(calculateAttemptNumber(initialData));
         } else {
           setPersonName('');
           setDate(defaultDate || new Date().toISOString().split('T')[0]);
@@ -242,6 +255,8 @@ export const OitivaModal: React.FC<OitivaModalProps> = ({
           setStatus('Agendada');
           setNotes('');
           setIntimationSent(false);
+          setIntimationNumber('');
+          setAttemptNumber(1);
         }
       }
 
@@ -259,7 +274,7 @@ export const OitivaModal: React.FC<OitivaModalProps> = ({
     if (!isOpen || isInitialLoadRef.current || isSubmitting) return;
 
     // Só salva se houver pelo menos algum caractere inserido
-    const hasContent = personName || procedureNumber || cpf || phone || address || notes;
+    const hasContent = personName || procedureNumber || cpf || phone || address || notes || intimationNumber;
     if (!hasContent && !initialData) return;
 
     const draftKey = getDraftKey();
@@ -284,6 +299,8 @@ export const OitivaModal: React.FC<OitivaModalProps> = ({
       status,
       notes,
       intimationSent,
+      intimationNumber,
+      attemptNumber,
       savedAt: Date.now()
     };
 
@@ -316,7 +333,9 @@ export const OitivaModal: React.FC<OitivaModalProps> = ({
     locationOrLink,
     status,
     notes,
-    intimationSent
+    intimationSent,
+    intimationNumber,
+    attemptNumber
   ]);
 
   if (!isOpen) return null;
@@ -371,7 +390,9 @@ export const OitivaModal: React.FC<OitivaModalProps> = ({
         locationOrLink: locationOrLink.trim(),
         status,
         notes: notes.trim(),
-        intimationSent
+        intimationSent,
+        intimationNumber: intimationNumber.trim() ? formatIntimationNumberDisplay(intimationNumber) : '',
+        attemptNumber: Math.max(1, Math.floor(Number(attemptNumber) || 1))
       });
       // Limpa rascunho ao salvar com sucesso
       clearCurrentDraft();
@@ -1026,6 +1047,81 @@ export const OitivaModal: React.FC<OitivaModalProps> = ({
                       <span className={`text-[10px] ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>Marque se o intimando já foi devidamente notificado</span>
                     </div>
                   </label>
+                </div>
+              </div>
+
+              {/* Número da Intimação & Tentativa */}
+              <div className={`pt-3 border-t grid grid-cols-1 sm:grid-cols-2 gap-3.5 ${isDark ? 'border-emerald-900/40' : 'border-emerald-200'}`}>
+                <div>
+                  <label className={`block text-[11px] font-bold mb-1 flex items-center gap-1.5 ${isDark ? 'text-emerald-200' : 'text-slate-900'}`}>
+                    <Hash className={`w-3.5 h-3.5 ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`} />
+                    <span>Número da Intimação (NN/AAAA)</span>
+                  </label>
+                  <input
+                    type="text"
+                    placeholder={`Ex: 01/${new Date().getFullYear()}`}
+                    value={intimationNumber}
+                    onChange={(e) => setIntimationNumber(e.target.value)}
+                    onBlur={() => {
+                      if (intimationNumber.trim()) {
+                        setIntimationNumber(formatIntimationNumberDisplay(intimationNumber));
+                      }
+                    }}
+                    className={`w-full rounded-xl px-3 py-2 text-xs font-mono font-bold focus:outline-none shadow-inner transition-all border ${
+                      isDark
+                        ? 'bg-[#081512] border-emerald-800/60 text-white placeholder-zinc-500 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20'
+                        : 'bg-white border-slate-300 text-slate-900 placeholder-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100'
+                    }`}
+                  />
+                </div>
+
+                <div>
+                  <label className={`block text-[11px] font-bold mb-1 flex items-center justify-between ${isDark ? 'text-emerald-200' : 'text-slate-900'}`}>
+                    <span>Número da Tentativa de Intimação</span>
+                    <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${
+                      isDark ? 'bg-emerald-950/80 text-emerald-300 border-emerald-700/50' : 'bg-emerald-100 text-emerald-900 border-emerald-300'
+                    }`}>
+                      {attemptNumber}ª Tentativa
+                    </span>
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setAttemptNumber(prev => Math.max(1, prev - 1))}
+                      disabled={attemptNumber <= 1}
+                      className={`p-2 rounded-xl border transition-colors cursor-pointer disabled:opacity-40 ${
+                        isDark
+                          ? 'bg-[#081512] border-emerald-800/60 text-emerald-300 hover:bg-emerald-950'
+                          : 'bg-white border-slate-300 text-slate-800 hover:bg-slate-100'
+                      }`}
+                      title="Diminuir tentativa"
+                    >
+                      <Minus className="w-3.5 h-3.5" />
+                    </button>
+                    <input
+                      type="number"
+                      min={1}
+                      value={attemptNumber}
+                      onChange={(e) => setAttemptNumber(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                      className={`w-full text-center rounded-xl px-3 py-2 text-xs font-bold focus:outline-none shadow-inner transition-all border ${
+                        isDark
+                          ? 'bg-[#081512] border-emerald-800/60 text-white focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20'
+                          : 'bg-white border-slate-300 text-slate-900 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100'
+                      }`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setAttemptNumber(prev => prev + 1)}
+                      className={`p-2 rounded-xl border transition-colors cursor-pointer ${
+                        isDark
+                          ? 'bg-[#081512] border-emerald-800/60 text-emerald-300 hover:bg-emerald-950'
+                          : 'bg-white border-slate-300 text-slate-800 hover:bg-slate-100'
+                      }`}
+                      title="Aumentar tentativa"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>

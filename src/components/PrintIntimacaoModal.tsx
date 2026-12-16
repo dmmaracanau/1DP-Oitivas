@@ -158,7 +158,7 @@ export const PrintIntimacaoModal: React.FC<PrintIntimacaoModalProps> = ({
         const currentUid = oitiva.uid || user?.uid || DEFAULT_SHARED_GUEST_UID;
         await oitivaService.update(
           oitiva.id,
-          { intimationNumber: finalNumber, intimationAdditionalInfo: additionalInfo.trim() },
+          { intimationNumber: finalNumber, attemptNumber: attempt, intimationAdditionalInfo: additionalInfo.trim() },
           currentUid
         );
       } catch (err) {
@@ -723,7 +723,7 @@ Policial encarregado: ___________________________________ em ______/______/_____
           <WhatsAppShareModal
             isOpen={isWhatsAppModalOpen}
             onClose={() => setIsWhatsAppModalOpen(false)}
-            oitiva={oitiva ? { ...oitiva, intimationNumber, intimationAdditionalInfo: additionalInfo } : null}
+            oitiva={oitiva ? { ...oitiva, intimationNumber, attemptNumber, intimationAdditionalInfo: additionalInfo } : null}
             user={user}
             onMarkIntimationSent={onMarkIntimationSent}
             initialPdfOverrides={{

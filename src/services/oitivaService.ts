@@ -258,6 +258,9 @@ function mapRawToOitiva(id: string, d: any, ownerUid: string): Oitiva {
     notes: d.notes || '',
     intimationSent: Boolean(d.intimationSent),
     intimationNumber: d.intimationNumber || '',
+    attemptNumber: typeof d.attemptNumber === 'number' && Number.isFinite(d.attemptNumber) && d.attemptNumber >= 1
+      ? Math.floor(d.attemptNumber)
+      : undefined,
     intimationAdditionalInfo: d.intimationAdditionalInfo || '',
     history: Array.isArray(d.history) ? d.history : [],
     googleCalendarEventId: d.googleCalendarEventId || '',
@@ -806,13 +809,19 @@ export const oitivaService = {
     const existingHistory = Array.isArray(item?.history) ? item.history : [];
     const newHistory = [...existingHistory, historyEntry];
 
+    const nextAttemptNumber =
+      typeof item?.attemptNumber === 'number' && Number.isFinite(item.attemptNumber) && item.attemptNumber >= 1
+        ? Math.floor(item.attemptNumber) + 1
+        : undefined;
+
     await this.update(
       id,
       {
         date: newDate,
         time: newTime,
         status: 'Remarcada',
-        history: newHistory
+        history: newHistory,
+        ...(nextAttemptNumber !== undefined ? { attemptNumber: nextAttemptNumber } : {})
       },
       targetUid
     );

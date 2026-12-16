@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   X, 
   User, 
@@ -14,23 +14,26 @@ import {
   Mail, 
   HardDrive, 
   CheckCircle2, 
-  ExternalLink,
   ShieldCheck,
   Building2,
   Shield,
   AlertCircle,
   RotateCcw,
   History,
-  ArrowRight,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  Hash,
+  Minus,
+  Plus
 } from 'lucide-react';
 import { Oitiva, HearingStatus, UserProfile } from '../types/oitiva';
 import { 
   getStatusBadgeClasses, 
   getRoleBadgeClasses, 
   formatDateBR,
-  getCreatorFullName
+  getCreatorFullName,
+  calculateAttemptNumber,
+  formatIntimationNumberDisplay
 } from '../utils/formatters';
 import { oitivaService } from '../services/oitivaService';
 import { ConfirmModal } from './ConfirmModal';
@@ -48,6 +51,7 @@ interface OitivaDetailModalProps {
   onDelete: (id: string) => void;
   onStatusChange: (id: string, newStatus: HearingStatus) => void;
   onToggleIntimationSent?: (id: string, nextStatus: boolean) => void;
+  onUpdateIntimationMeta?: (id: string, updates: { intimationNumber: string; attemptNumber: number }) => Promise<void> | void;
   onReschedule?: (id: string, newDate: string, newTime: string, reason?: string) => Promise<void> | void;
   onClearOitivaHistory?: (id: string) => Promise<void> | void;
   onClearPersonHistory?: (personName: string, cpf?: string, oitivaId?: string) => Promise<void> | void;
@@ -71,6 +75,7 @@ export const OitivaDetailModal: React.FC<OitivaDetailModalProps> = ({
   onDelete,
   onStatusChange,
   onToggleIntimationSent,
+  onUpdateIntimationMeta,
   onReschedule,
   onClearOitivaHistory,
   onClearPersonHistory,
@@ -100,10 +105,81 @@ export const OitivaDetailModal: React.FC<OitivaDetailModalProps> = ({
   // History expansion toggle
   const [showFullHistory, setShowFullHistory] = useState(false);
 
+  // Intimation number & attempt inline editing state
+  const [intimationNumInput, setIntimationNumInput] = useState(() =>
+    formatIntimationNumberDisplay(oitiva?.intimationNumber)
+  );
+  const [attemptNumInput, setAttemptNumInput] = useState<number>(() =>
+    calculateAttemptNumber(oitiva)
+  );
+  const [isSavingIntimationMeta, setIsSavingIntimationMeta] = useState(false);
+  const [intimationSavedFeedback, setIntimationSavedFeedback] = useState(false);
+
+  useEffect(() => {
+    if (isOpen && oitiva) {
+      setIntimationNumInput(formatIntimationNumberDisplay(oitiva.intimationNumber));
+      setAttemptNumInput(calculateAttemptNumber(oitiva));
+      setIntimationSavedFeedback(false);
+    }
+  }, [isOpen, oitiva?.id, oitiva?.intimationNumber, oitiva?.attemptNumber, oitiva?.status, oitiva?.history]);
+
   if (!isOpen || !oitiva) return null;
 
   const statuses: HearingStatus[] = ['Agendada', 'Realizada', 'Remarcada', 'Não Compareceu', 'Cancelada'];
   const creatorFullName = getCreatorFullName(oitiva);
+
+  const savedFormattedNum = formatIntimationNumberDisplay(oitiva.intimationNumber);
+  const savedAttemptNum = calculateAttemptNumber(oitiva);
+  const normalizedInputNum = formatIntimationNumberDisplay(intimationNumInput);
+  const sanitizedInputAttempt = Math.max(1, Math.floor(Number(attemptNumInput) || 1));
+  const hasIntimationChanges =
+    normalizedInputNum !== savedFormattedNum ||
+    sanitizedInputAttempt !== savedAttemptNum;
+
+  const persistIntimationMeta = async (rawNum: string, rawAttempt: number, forceSave = false) => {
+    if (readOnly || !oitiva) return;
+    const finalNum = formatIntimationNumberDisplay(rawNum);
+    const finalAttempt = Math.max(1, Math.floor(Number(rawAttempt) || 1));
+
+    setIntimationNumInput(finalNum);
+    setAttemptNumInput(finalAttempt);
+
+    const unchanged =
+      !forceSave &&
+      finalNum === savedFormattedNum &&
+      finalAttempt === savedAttemptNum;
+    if (unchanged) return;
+
+    setIsSavingIntimationMeta(true);
+    try {
+      if (onUpdateIntimationMeta) {
+        await onUpdateIntimationMeta(oitiva.id, {
+          intimationNumber: finalNum,
+          attemptNumber: finalAttempt
+        });
+      } else {
+        await oitivaService.update(
+          oitiva.id,
+          { intimationNumber: finalNum, attemptNumber: finalAttempt },
+          oitiva.uid
+        );
+      }
+      hapticSelection();
+      setIntimationSavedFeedback(true);
+      setTimeout(() => setIntimationSavedFeedback(false), 2500);
+    } catch (err) {
+      console.error('Erro ao salvar número/tentativa da intimação:', err);
+    } finally {
+      setIsSavingIntimationMeta(false);
+    }
+  };
+
+  const handleStepAttempt = (delta: number) => {
+    if (readOnly) return;
+    const nextAttempt = Math.max(1, sanitizedInputAttempt + delta);
+    setAttemptNumInput(nextAttempt);
+    persistIntimationMeta(intimationNumInput, nextAttempt, true);
+  };
 
   // Histórico isolado e exclusivo DESTA oitiva específica
   const oitivaHistoryItems = Array.isArray(oitiva.history) ? oitiva.history : [];
@@ -201,6 +277,9 @@ export const OitivaDetailModal: React.FC<OitivaDetailModalProps> = ({
                   </span>
                   <span className={`text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full border-2 ${getStatusBadgeClasses(oitiva.status)}`}>
                     {oitiva.status}
+                  </span>
+                  <span className={`text-[9px] sm:text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border ${isDark ? 'bg-purple-950/80 text-purple-200 border-purple-500/60' : 'bg-purple-100 text-purple-950 border-purple-300'}`}>
+                    Int. {normalizedInputNum} • {sanitizedInputAttempt}ª Tent.
                   </span>
                   {oitivaHistoryItems.length > 0 && (
                     <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full border ${isDark ? 'bg-indigo-950 text-indigo-200 border-indigo-400' : 'bg-indigo-100 text-indigo-950 border-indigo-300'}`}>
@@ -616,6 +695,132 @@ export const OitivaDetailModal: React.FC<OitivaDetailModalProps> = ({
                     </div>
                   </div>
 
+                  {/* Nº da Intimação e Tentativa (Editável Direto - Mobile) */}
+                  <div className={`p-2.5 rounded-xl border ${isDark ? 'bg-[#100d1e] border-purple-500/40' : 'bg-white border-purple-300 shadow-sm'}`}>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <span className={`text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 ${isDark ? 'text-purple-300' : 'text-purple-900'}`}>
+                        <Hash className="w-3 h-3" />
+                        <span>Intimação & Tentativa</span>
+                      </span>
+                      {intimationSavedFeedback && (
+                        <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${isDark ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/40' : 'bg-emerald-100 text-emerald-900 border border-emerald-300'}`}>
+                          Salvo!
+                        </span>
+                      )}
+                    </div>
+
+                    {readOnly ? (
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <span className={`text-[9px] block ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>Nº Intimação</span>
+                          <span className={`font-mono font-bold text-xs ${isDark ? 'text-white' : 'text-slate-900'}`}>{savedFormattedNum}</span>
+                        </div>
+                        <div>
+                          <span className={`text-[9px] block ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>Tentativa</span>
+                          <span className={`font-bold text-xs ${isDark ? 'text-purple-200' : 'text-purple-900'}`}>{savedAttemptNum}ª Tentativa</span>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className={`text-[9px] font-semibold block mb-0.5 ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>
+                              Nº da Intimação:
+                            </label>
+                            <input
+                              type="text"
+                              value={intimationNumInput}
+                              onChange={(e) => setIntimationNumInput(e.target.value)}
+                              onBlur={() => {
+                                if (hasIntimationChanges) {
+                                  persistIntimationMeta(intimationNumInput, sanitizedInputAttempt);
+                                }
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  persistIntimationMeta(intimationNumInput, sanitizedInputAttempt, true);
+                                }
+                              }}
+                              placeholder={`01/${new Date().getFullYear()}`}
+                              className={`w-full rounded-lg px-2 py-1.5 text-xs font-mono font-bold focus:outline-none border ${
+                                isDark
+                                  ? 'bg-[#17122b] border-purple-500/60 text-white focus:border-purple-300'
+                                  : 'bg-slate-50 border-purple-300 text-slate-900 focus:border-purple-600'
+                              }`}
+                            />
+                          </div>
+
+                          <div>
+                            <label className={`text-[9px] font-semibold block mb-0.5 ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>
+                              Nº da Tentativa:
+                            </label>
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => handleStepAttempt(-1)}
+                                disabled={sanitizedInputAttempt <= 1 || isSavingIntimationMeta}
+                                className={`p-1.5 rounded-lg border transition-colors cursor-pointer disabled:opacity-40 ${
+                                  isDark ? 'bg-[#17122b] border-purple-700/60 text-purple-200 hover:bg-purple-900/60' : 'bg-slate-100 border-slate-300 text-slate-800 hover:bg-slate-200'
+                                }`}
+                                title="Diminuir tentativa"
+                              >
+                                <Minus className="w-3 h-3" />
+                              </button>
+                              <input
+                                type="number"
+                                min={1}
+                                value={attemptNumInput}
+                                onChange={(e) => setAttemptNumInput(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                                onBlur={() => {
+                                  if (hasIntimationChanges) {
+                                    persistIntimationMeta(intimationNumInput, sanitizedInputAttempt);
+                                  }
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    persistIntimationMeta(intimationNumInput, sanitizedInputAttempt, true);
+                                  }
+                                }}
+                                className={`w-full min-w-[38px] text-center rounded-lg px-1.5 py-1.5 text-xs font-bold focus:outline-none border ${
+                                  isDark
+                                    ? 'bg-[#17122b] border-purple-500/60 text-white focus:border-purple-300'
+                                    : 'bg-slate-50 border-purple-300 text-slate-900 focus:border-purple-600'
+                                }`}
+                              />
+                              <button
+                                type="button"
+                                onClick={() => handleStepAttempt(1)}
+                                disabled={isSavingIntimationMeta}
+                                className={`p-1.5 rounded-lg border transition-colors cursor-pointer disabled:opacity-40 ${
+                                  isDark ? 'bg-[#17122b] border-purple-700/60 text-purple-200 hover:bg-purple-900/60' : 'bg-slate-100 border-slate-300 text-slate-800 hover:bg-slate-200'
+                                }`}
+                                title="Aumentar tentativa"
+                              >
+                                <Plus className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+
+                        {hasIntimationChanges && (
+                          <button
+                            type="button"
+                            onClick={() => persistIntimationMeta(intimationNumInput, sanitizedInputAttempt, true)}
+                            disabled={isSavingIntimationMeta}
+                            className={`w-full py-1.5 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 transition-all cursor-pointer ${
+                              isDark ? 'bg-purple-600 hover:bg-purple-500 text-white' : 'bg-purple-600 hover:bg-purple-700 text-white'
+                            }`}
+                          >
+                            <Check className="w-3 h-3" />
+                            <span>{isSavingIntimationMeta ? 'Salvando...' : 'Salvar Nº e Tentativa'}</span>
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
                   <div>
                     <span className={`text-[10px] block ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>Formato & Local:</span>
                     {oitiva.modality === 'Videoconferência' ? (
@@ -1006,6 +1211,138 @@ export const OitivaDetailModal: React.FC<OitivaDetailModalProps> = ({
                         <FileText className={`w-3.5 h-3.5 shrink-0 ${isDark ? 'text-purple-400' : 'text-purple-600'}`} />
                         <span>{oitiva.procedureType || 'Procedimento'} nº {oitiva.procedureNumber || 'S/N'}</span>
                       </div>
+                    </div>
+
+                    {/* Nº da Intimação e Tentativa (Editável Direto - Desktop) */}
+                    <div className={`p-2.5 rounded-xl border ${isDark ? 'bg-[#110d1e] border-purple-500/40' : 'bg-white border-purple-300 shadow-sm'}`}>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <span className={`text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 ${isDark ? 'text-purple-300' : 'text-purple-900'}`}>
+                          <Hash className="w-3 h-3" />
+                          <span>Intimação & Tentativa</span>
+                        </span>
+                        {intimationSavedFeedback ? (
+                          <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${isDark ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/40' : 'bg-emerald-100 text-emerald-900 border border-emerald-300'}`}>
+                            Salvo!
+                          </span>
+                        ) : !readOnly && (
+                          <span className={`text-[9px] font-semibold ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>
+                            {sanitizedInputAttempt}ª Tentativa
+                          </span>
+                        )}
+                      </div>
+
+                      {readOnly ? (
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <span className={`text-[9px] block ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>Nº da Intimação:</span>
+                            <span className={`font-mono font-bold text-xs ${isDark ? 'text-white' : 'text-slate-900'}`}>{savedFormattedNum}</span>
+                          </div>
+                          <div>
+                            <span className={`text-[9px] block ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>Tentativa:</span>
+                            <span className={`font-bold text-xs ${isDark ? 'text-purple-200' : 'text-purple-900'}`}>{savedAttemptNum}ª Tentativa</span>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          <div className="grid grid-cols-2 gap-2 items-end">
+                            <div>
+                              <label htmlFor="detail-intimation-number" className={`text-[10px] font-semibold block mb-1 ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>
+                                Nº da Intimação:
+                              </label>
+                              <input
+                                id="detail-intimation-number"
+                                type="text"
+                                value={intimationNumInput}
+                                onChange={(e) => setIntimationNumInput(e.target.value)}
+                                onBlur={() => {
+                                  if (hasIntimationChanges) {
+                                    persistIntimationMeta(intimationNumInput, sanitizedInputAttempt);
+                                  }
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    persistIntimationMeta(intimationNumInput, sanitizedInputAttempt, true);
+                                  }
+                                }}
+                                placeholder={`01/${new Date().getFullYear()}`}
+                                className={`w-full rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold focus:outline-none border transition-colors ${
+                                  isDark
+                                    ? 'bg-[#17122b] border-purple-500/60 text-white focus:border-purple-300'
+                                    : 'bg-slate-50 border-purple-300 text-slate-900 focus:border-purple-600'
+                                }`}
+                              />
+                            </div>
+
+                            <div>
+                              <label htmlFor="detail-attempt-number" className={`text-[10px] font-semibold block mb-1 ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>
+                                Nº da Tentativa:
+                              </label>
+                              <div className="flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => handleStepAttempt(-1)}
+                                  disabled={sanitizedInputAttempt <= 1 || isSavingIntimationMeta}
+                                  className={`p-1.5 rounded-lg border transition-colors cursor-pointer disabled:opacity-40 ${
+                                    isDark ? 'bg-[#17122b] border-purple-700/60 text-purple-200 hover:bg-purple-900/60' : 'bg-slate-100 border-slate-300 text-slate-800 hover:bg-slate-200'
+                                  }`}
+                                  title="Diminuir tentativa"
+                                >
+                                  <Minus className="w-3.5 h-3.5" />
+                                </button>
+                                <input
+                                  id="detail-attempt-number"
+                                  type="number"
+                                  min={1}
+                                  value={attemptNumInput}
+                                  onChange={(e) => setAttemptNumInput(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                                  onBlur={() => {
+                                    if (hasIntimationChanges) {
+                                      persistIntimationMeta(intimationNumInput, sanitizedInputAttempt);
+                                    }
+                                  }}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      e.preventDefault();
+                                      persistIntimationMeta(intimationNumInput, sanitizedInputAttempt, true);
+                                    }
+                                  }}
+                                  className={`w-full min-w-[40px] text-center rounded-lg px-1.5 py-1.5 text-xs font-bold focus:outline-none border transition-colors ${
+                                    isDark
+                                      ? 'bg-[#17122b] border-purple-500/60 text-white focus:border-purple-300'
+                                      : 'bg-slate-50 border-purple-300 text-slate-900 focus:border-purple-600'
+                                  }`}
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => handleStepAttempt(1)}
+                                  disabled={isSavingIntimationMeta}
+                                  className={`p-1.5 rounded-lg border transition-colors cursor-pointer disabled:opacity-40 ${
+                                    isDark ? 'bg-[#17122b] border-purple-700/60 text-purple-200 hover:bg-purple-900/60' : 'bg-slate-100 border-slate-300 text-slate-800 hover:bg-slate-200'
+                                  }`}
+                                  title="Aumentar tentativa"
+                                >
+                                  <Plus className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+
+                          {hasIntimationChanges && (
+                            <button
+                              type="button"
+                              onClick={() => persistIntimationMeta(intimationNumInput, sanitizedInputAttempt, true)}
+                              disabled={isSavingIntimationMeta}
+                              className={`w-full py-1.5 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 transition-all cursor-pointer ${
+                                isDark ? 'bg-purple-600 hover:bg-purple-500 text-white' : 'bg-purple-600 hover:bg-purple-700 text-white'
+                              }`}
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                              <span>{isSavingIntimationMeta ? 'Salvando...' : 'Salvar Nº e Tentativa'}</span>
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
 
                     {/* Formato e Local */}

@@ -276,10 +276,18 @@ export function formatAddressCompleto(oitiva: {
  * Baseado no histórico de remarcações ou status da oitiva.
  */
 export function calculateAttemptNumber(oitiva?: {
+  attemptNumber?: number | null;
   status?: HearingStatus | string;
   history?: Array<{ action: string }>;
 } | null): number {
   if (!oitiva) return 1;
+  if (
+    typeof oitiva.attemptNumber === 'number' &&
+    Number.isFinite(oitiva.attemptNumber) &&
+    oitiva.attemptNumber >= 1
+  ) {
+    return Math.floor(oitiva.attemptNumber);
+  }
   const reschedules = oitiva.history?.filter(
     h => h.action === 'remarcada' || h.action === 'data_alterada'
   ).length || 0;
@@ -302,7 +310,10 @@ export function formatIntimationNumberDisplay(raw?: string | null): string {
     return `01/${currentYear}`;
   }
   const clean = raw.trim();
-  if (/^\d{1,2}\/\d{4}$/.test(clean)) {
+  if (/^\d{1,3}$/.test(clean)) {
+    return `${clean.padStart(2, '0')}/${currentYear}`;
+  }
+  if (/^\d{1,3}\/\d{4}$/.test(clean)) {
     const [num, yr] = clean.split('/');
     return `${num.padStart(2, '0')}/${yr}`;
   }

@@ -65,6 +65,7 @@ export interface Oitiva {
   notes?: string;
   intimationSent?: boolean; // Intimação expedida/entregue
   intimationNumber?: string; // Número/ano da intimação, ex: "01/2026"
+  attemptNumber?: number; // Número da tentativa de intimação (1, 2, 3...)
   intimationAdditionalInfo?: string; // Informações adicionais inseridas no Mandado de Intimação (PDF)
   history?: OitivaHistoryItem[]; // Histórico completo de remarcações, intimações e alterações
   googleCalendarEventId?: string;

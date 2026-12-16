@@ -197,6 +197,15 @@
           "type": "boolean",
           "description": "Flag de intimação expedida ou entregue"
         },
+        "intimationNumber": {
+          "type": "string",
+          "description": "Número e ano da intimação oficial no padrão NN/AAAA",
+          "maxLength": 50
+        },
+        "attemptNumber": {
+          "type": "number",
+          "description": "Número da tentativa de intimação (1, 2, 3...)"
+        },
         "googleCalendarEventId": {
           "type": "string",
           "description": "ID do evento no Google Calendar",
