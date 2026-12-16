@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, FilePlus2, Check, Trash2, Info, Sparkles } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
+import { ActionTooltip } from './ActionTooltip';
 
 interface AdditionalInfoModalProps {
   isOpen: boolean;
@@ -84,18 +85,20 @@ export const AdditionalInfoModal: React.FC<AdditionalInfoModalProps> = ({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            className={`p-2 rounded-xl transition-colors cursor-pointer ${
-              isDark
-                ? 'text-zinc-300 hover:text-white hover:bg-purple-950/60'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-amber-100'
-            }`}
-            title="Fechar"
+          <ActionTooltip
+            title="Fechar Informações"
+            description="Fechar editor de informações adicionais do mandado."
+            accent="red"
           >
-            <X className="w-5 h-5" />
-          </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Fechar Informações"
+              className="mandado-toolbar-btn mandado-btn-red w-10 h-10 shrink-0"
+            >
+              <X className="w-5 h-5 stroke-[2.5]" />
+            </button>
+          </ActionTooltip>
         </div>
 
         {/* Form Body */}

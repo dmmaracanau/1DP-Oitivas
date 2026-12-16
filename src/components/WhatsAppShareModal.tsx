@@ -38,6 +38,7 @@ import {
 import { DelegadoSelectorModal } from './DelegadoSelectorModal';
 import { IntimationNumberPromptModal } from './IntimationNumberPromptModal';
 import { AdditionalInfoModal } from './AdditionalInfoModal';
+import { ActionTooltip } from './ActionTooltip';
 import { DelegadoInfo, delegadoService } from '../services/delegadoService';
 import { oitivaService, DEFAULT_SHARED_GUEST_UID } from '../services/oitivaService';
 import { useTheme } from '../context/ThemeContext';
@@ -388,72 +389,89 @@ export const WhatsAppShareModal: React.FC<WhatsAppShareModalProps> = ({
             </div>
 
             <div className="flex items-center gap-2 flex-wrap justify-end">
-              <button
-                type="button"
-                onClick={() => {
-                  setPendingAction('both');
-                  setIsPromptModalOpen(true);
-                }}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
-                  isDark ? 'bg-purple-950/80 hover:bg-purple-900 text-purple-300 border-purple-500/40' : 'bg-purple-100 hover:bg-purple-200 text-purple-950 border-purple-300'
-                }`}
-                title="Ajustar Número da Intimação"
+              <ActionTooltip
+                title="Número da Intimação"
+                description="Altera o número oficial da intimação (NN/AAAA) e a tentativa que constarão no mandado PDF."
+                icon={<Hash className="w-3.5 h-3.5" />}
+                accent="purple"
+                statusLabel={`${attemptNumber}ª Tentativa`}
               >
-                <Hash className="w-3.5 h-3.5" />
-                <span>Nº Intimação ({intimationNumber})</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPendingAction('both');
+                    setIsPromptModalOpen(true);
+                  }}
+                  aria-label={`Número da Intimação atual: ${intimationNumber}`}
+                  className="mandado-toolbar-btn mandado-btn-purple h-10 px-3 gap-1.5 text-xs font-mono tracking-tight"
+                >
+                  <Hash className="w-3.5 h-3.5 shrink-0" />
+                  <span>Nº {intimationNumber}</span>
+                </button>
+              </ActionTooltip>
 
-              <button
-                type="button"
-                onClick={() => setIsEditingPdf(!isEditingPdf)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border-2 transition-all cursor-pointer ${
-                  isEditingPdf
-                    ? 'bg-purple-600 text-white border-purple-400'
-                    : isDark
-                      ? 'bg-[#1b152d] text-zinc-200 hover:text-white border-purple-900/60 hover:bg-purple-950/50'
-                      : 'bg-white text-slate-800 hover:bg-slate-100 border-slate-300'
-                }`}
-                title="Editar todos os dados do Mandado PDF antes de enviar"
+              <ActionTooltip
+                title={isEditingPdf ? 'Fechar Edição Rápida' : 'Editar Dados do Mandado'}
+                description="Abre ou oculta os campos rápidos para ajustar os dados do Mandado PDF antes de enviar."
+                icon={<Edit3 className="w-3.5 h-3.5" />}
+                accent="white"
+                statusLabel={isEditingPdf ? 'Ativo' : undefined}
               >
-                <Edit3 className="w-3.5 h-3.5" />
-                <span>{isEditingPdf ? 'Fechar Edição' : 'Editar Dados'}</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setIsEditingPdf(!isEditingPdf)}
+                  aria-label={isEditingPdf ? 'Fechar edição dos dados' : 'Editar dados do mandado'}
+                  className={`mandado-toolbar-btn mandado-btn-white w-10 h-10 ${
+                    isEditingPdf ? 'mandado-btn-white-active' : ''
+                  }`}
+                >
+                  <Edit3 className="w-4 h-4" />
+                  {isEditingPdf && (
+                    <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-purple-600 border-2 border-white shadow-sm" />
+                  )}
+                </button>
+              </ActionTooltip>
 
-              <button
-                id="btn-add-additional-info-whatsapp-header"
-                type="button"
-                onClick={() => setIsAdditionalInfoModalOpen(true)}
-                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-extrabold border-2 transition-all cursor-pointer shadow-md ${
-                  additionalInfo.trim()
-                    ? isDark
-                      ? 'bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-black border-amber-300 shadow-amber-950/60'
-                      : 'bg-amber-300 hover:bg-amber-400 text-amber-950 border-amber-500 shadow-amber-200/70'
-                    : isDark
-                      ? 'bg-gradient-to-r from-amber-500/25 to-orange-500/20 hover:from-amber-500/40 hover:to-orange-500/35 text-amber-200 border-amber-400/80 shadow-amber-950/40'
-                      : 'bg-amber-100 hover:bg-amber-200 text-amber-950 border-amber-500 shadow-amber-200/50'
-                }`}
-                title="Inserir informações adicionais no PDF (logo após o endereço)"
+              <ActionTooltip
+                title="Adicionar Informações Extras"
+                description="Insere observações ou documentos solicitados logo após o endereço no Mandado PDF."
+                icon={<FilePlus2 className="w-3.5 h-3.5" />}
+                accent="orange"
+                statusLabel={additionalInfo.trim() ? 'Preenchido' : undefined}
               >
-                <FilePlus2 className="w-3.5 h-3.5 shrink-0" />
-                <span>Adicionar Informações</span>
-                {additionalInfo.trim() && (
-                  <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-black ${
-                    isDark ? 'bg-black/20 text-black' : 'bg-amber-950/15 text-amber-950'
-                  }`}>
-                    ✓
-                  </span>
-                )}
-              </button>
+                <button
+                  id="btn-add-additional-info-whatsapp-header"
+                  type="button"
+                  onClick={() => setIsAdditionalInfoModalOpen(true)}
+                  aria-label="Adicionar informações extras ao mandado"
+                  className="mandado-toolbar-btn mandado-btn-orange w-10 h-10"
+                >
+                  <FilePlus2 className="w-4 h-4" />
+                  {additionalInfo.trim() && (
+                    <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-emerald-500 border-2 border-white flex items-center justify-center shadow-sm">
+                      <Check className="w-2.5 h-2.5 text-white" />
+                    </span>
+                  )}
+                </button>
+              </ActionTooltip>
 
-              <button
-                type="button"
-                onClick={onClose}
-                className={`p-2 rounded-xl border transition-colors cursor-pointer ${
-                  isDark ? 'text-zinc-300 hover:text-white hover:bg-purple-950/60 border-purple-900/40' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200 border-slate-300'
-                }`}
+              <div className={`w-px h-7 mx-0.5 ${isDark ? 'bg-purple-500/30' : 'bg-slate-300'}`} />
+
+              <ActionTooltip
+                title="Fechar Janela"
+                description="Fecha o painel de envio via WhatsApp Web e retorna à tela anterior."
+                icon={<X className="w-3.5 h-3.5" />}
+                accent="red"
               >
-                <X className="w-5 h-5" />
-              </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Fechar janela"
+                  className="mandado-toolbar-btn mandado-btn-red w-10 h-10"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </ActionTooltip>
             </div>
           </div>
 

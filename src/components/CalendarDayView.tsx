@@ -14,7 +14,8 @@ import {
   CheckCircle2,
   AlertCircle,
   Sparkles,
-  Lock
+  Lock,
+  CalendarCheck
 } from 'lucide-react';
 import { Oitiva, HearingStatus, CalendarSpecialDate } from '../types/oitiva';
 import { getRoleBadgeClasses, formatDateBR, getCreatorFullName } from '../utils/formatters';
@@ -26,6 +27,7 @@ import { useSwipeGesture } from '../utils/useSwipeGesture';
 import { hapticSelection, hapticSwipe, hapticToggle } from '../utils/haptics';
 import { useTheme } from '../context/ThemeContext';
 import { MonthYearPicker } from './MonthYearPicker';
+import { ActionTooltip } from './ActionTooltip';
 
 interface CalendarDayViewProps {
   oitivas: Oitiva[];
@@ -158,65 +160,88 @@ export const CalendarDayView: React.FC<CalendarDayViewProps> = ({
           {/* Navigation */}
           <div className="flex items-center gap-2 flex-wrap">
             {isAdmin && (
-              <button
-                type="button"
-                onClick={() => onOpenHolidaysModal && onOpenHolidaysModal(dayStr)}
-                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black border-2 transition-all cursor-pointer shadow-sm ${
-                  isDark 
-                    ? 'bg-[#2b0c16] hover:bg-[#3d1220] text-red-300 hover:text-white border-red-500/70 hover:border-red-400' 
-                    : 'bg-rose-50 hover:bg-rose-100 text-rose-950 border-rose-300 hover:border-rose-400'
-                }`}
-                title="Gerenciar Feriados e Fins de Semana"
+              <ActionTooltip
+                title="Feriados & Fins de Semana"
+                description="Cadastra, edita ou demarca feriados e datas especiais para este dia."
+                icon={<Sparkles className="w-3.5 h-3.5" />}
+                accent="rose"
+                statusLabel="Admin"
               >
-                <Sparkles className="w-3.5 h-3.5 text-red-400" />
-                <span>Feriados</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenHolidaysModal && onOpenHolidaysModal(dayStr)}
+                  aria-label="Gerenciar Feriados e Fins de Semana"
+                  className="mandado-toolbar-btn mandado-btn-rose w-10 h-10"
+                >
+                  <Sparkles className="w-4 h-4" />
+                </button>
+              </ActionTooltip>
             )}
 
-            <button
-              onClick={prevDay}
-              className={`p-2 rounded-xl border-2 transition-all cursor-pointer shadow-sm ${
-                isDark 
-                  ? 'bg-[#1d1633] hover:bg-[#2a204a] text-zinc-200 hover:text-white border-purple-700/60 hover:border-purple-400' 
-                  : 'bg-white hover:bg-slate-100 text-slate-800 border-slate-300 hover:border-purple-300'
-              }`}
-              title="Dia anterior"
+            <ActionTooltip
+              title="Dia Anterior"
+              description="Navega para o dia anterior na pauta diária."
+              icon={<ChevronLeft className="w-3.5 h-3.5" />}
+              accent="gray"
             >
-              <ChevronLeft className="w-5 h-5" />
-            </button>
-            <button
-              onClick={() => onDateChange(new Date())}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold border-2 transition-all cursor-pointer shadow-sm ${
-                isDark 
-                  ? 'bg-[#1d1633] hover:bg-[#2a204a] text-white border-purple-700/60 hover:border-purple-400' 
-                  : 'bg-purple-100 hover:bg-purple-200 text-purple-950 border-purple-300 hover:border-purple-400 font-black'
-              }`}
-            >
-              Hoje
-            </button>
-            <button
-              onClick={nextDay}
-              className={`p-2 rounded-xl border-2 transition-all cursor-pointer shadow-sm ${
-                isDark 
-                  ? 'bg-[#1d1633] hover:bg-[#2a204a] text-zinc-200 hover:text-white border-purple-700/60 hover:border-purple-400' 
-                  : 'bg-white hover:bg-slate-100 text-slate-800 border-slate-300 hover:border-purple-300'
-              }`}
-              title="Próximo dia"
-            >
-              <ChevronRight className="w-5 h-5" />
-            </button>
-            {!readOnly && (
               <button
-                onClick={() => onAddOitivaForDate(dayStr)}
-                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold shadow-md border-2 transition-all cursor-pointer ${
-                  isDark 
-                    ? 'bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white shadow-purple-950/60 border-purple-400/70' 
-                    : 'bg-purple-600 hover:bg-purple-700 text-white border-purple-700'
-                }`}
+                type="button"
+                onClick={prevDay}
+                aria-label="Dia anterior"
+                className="mandado-toolbar-btn mandado-btn-gray w-10 h-10"
               >
-                <Plus className="w-4 h-4" />
-                <span>Agendar</span>
+                <ChevronLeft className="w-4 h-4" />
               </button>
+            </ActionTooltip>
+
+            <ActionTooltip
+              title="Ir para Hoje"
+              description="Retorna rapidamente para a pauta do dia atual."
+              icon={<CalendarCheck className="w-3.5 h-3.5" />}
+              accent="purple"
+            >
+              <button
+                type="button"
+                onClick={() => onDateChange(new Date())}
+                aria-label="Ir para o dia de hoje"
+                className="mandado-toolbar-btn mandado-btn-purple w-10 h-10"
+              >
+                <CalendarCheck className="w-4 h-4" />
+              </button>
+            </ActionTooltip>
+
+            <ActionTooltip
+              title="Próximo Dia"
+              description="Avança para o próximo dia na pauta diária."
+              icon={<ChevronRight className="w-3.5 h-3.5" />}
+              accent="gray"
+            >
+              <button
+                type="button"
+                onClick={nextDay}
+                aria-label="Próximo dia"
+                className="mandado-toolbar-btn mandado-btn-gray w-10 h-10"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </ActionTooltip>
+
+            {!readOnly && (
+              <ActionTooltip
+                title="Agendar Oitiva Neste Dia"
+                description="Abre o formulário já preenchido com esta data para cadastrar uma nova oitiva."
+                icon={<Plus className="w-3.5 h-3.5" />}
+                accent="green"
+              >
+                <button
+                  type="button"
+                  onClick={() => onAddOitivaForDate(dayStr)}
+                  aria-label="Agendar nova oitiva neste dia"
+                  className="mandado-toolbar-btn mandado-btn-green w-10 h-10"
+                >
+                  <Plus className="w-4 h-4" />
+                </button>
+              </ActionTooltip>
             )}
           </div>
         </div>

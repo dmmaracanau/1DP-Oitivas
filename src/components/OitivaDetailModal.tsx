@@ -40,6 +40,7 @@ import { ConfirmModal } from './ConfirmModal';
 import { TermoNaoComparecimentoModal } from './TermoNaoComparecimentoModal';
 import { hapticStatusChange, hapticToggle, hapticSelection } from '../utils/haptics';
 import { useTheme } from '../context/ThemeContext';
+import { ActionTooltip } from './ActionTooltip';
 
 interface OitivaDetailModalProps {
   isOpen: boolean;
@@ -299,43 +300,66 @@ export const OitivaDetailModal: React.FC<OitivaDetailModalProps> = ({
             </div>
 
             {/* Ações do Header: Editar, Excluir e Fechar */}
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <div className="flex items-center gap-2 shrink-0">
               {!readOnly && (
                 <>
-                  <button
-                    id="btn-edit-oitiva-header"
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      onEdit(oitiva);
-                    }}
-                    className={`flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 ${isDark ? 'bg-purple-950 hover:bg-purple-900 text-purple-200 hover:text-white border-purple-500/70' : 'bg-purple-100 hover:bg-purple-200 text-purple-950 border-purple-400'} border-2 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-sm`}
+                  <ActionTooltip
+                    title="Editar Oitiva"
+                    description="Abre o formulário completo para editar os dados, data, horário ou procedimento desta oitiva."
+                    icon={<Edit3 className="w-3.5 h-3.5" />}
+                    accent="white"
                   >
-                    <Edit3 className="w-3.5 h-3.5" />
-                    <span className="hidden sm:inline">Editar Oitiva</span>
-                  </button>
+                    <button
+                      id="btn-edit-oitiva-header"
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onEdit(oitiva);
+                      }}
+                      aria-label="Editar Oitiva"
+                      className="mandado-toolbar-btn mandado-btn-white w-10 h-10"
+                    >
+                      <Edit3 className="w-4 h-4" />
+                    </button>
+                  </ActionTooltip>
 
-                  <button
-                    id="btn-delete-oitiva-header"
-                    type="button"
-                    onClick={() => setShowDeleteConfirm(true)}
-                    className={`p-1.5 sm:p-2 ${isDark ? 'bg-rose-950/70 hover:bg-rose-600 text-rose-300 hover:text-white border-rose-600/70 hover:border-rose-400' : 'bg-rose-100 hover:bg-rose-200 text-rose-950 border-rose-400'} border-2 rounded-xl transition-all cursor-pointer shadow-sm`}
+                  <ActionTooltip
                     title="Excluir Oitiva"
+                    description="Remove permanentemente este agendamento de oitiva do sistema (solicita confirmação)."
+                    icon={<Trash2 className="w-3.5 h-3.5" />}
+                    accent="rose"
                   >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                    <button
+                      id="btn-delete-oitiva-header"
+                      type="button"
+                      onClick={() => setShowDeleteConfirm(true)}
+                      aria-label="Excluir Oitiva"
+                      className="mandado-toolbar-btn mandado-btn-rose w-10 h-10"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </ActionTooltip>
+
+                  <div className={`w-px h-7 mx-0.5 ${isDark ? 'bg-purple-500/30' : 'bg-slate-300'}`} />
                 </>
               )}
 
-              <button
-                id="btn-close-detail-modal"
-                type="button"
-                onClick={onClose}
-                className={`p-1.5 sm:p-2 ${isDark ? 'text-zinc-300 hover:text-white hover:bg-purple-950/60 border-purple-900/40' : 'text-slate-700 hover:text-slate-950 hover:bg-slate-200 border-slate-300'} border rounded-xl transition-colors cursor-pointer`}
-                title="Fechar"
+              <ActionTooltip
+                title="Fechar Detalhes"
+                description="Fecha a visualização desta oitiva e retorna à agenda."
+                icon={<X className="w-3.5 h-3.5" />}
+                accent="red"
               >
-                <X className="w-5 h-5" />
-              </button>
+                <button
+                  id="btn-close-detail-modal"
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Fechar janela"
+                  className="mandado-toolbar-btn mandado-btn-red w-10 h-10"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </ActionTooltip>
             </div>
           </div>
 

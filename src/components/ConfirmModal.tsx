@@ -1,6 +1,7 @@
 import React from 'react';
 import { AlertTriangle, Trash2, X } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
+import { ActionTooltip } from './ActionTooltip';
 
 interface ConfirmModalProps {
   isOpen: boolean;
@@ -61,18 +62,21 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={isLoading}
-            className={`p-1.5 rounded-xl border transition-colors cursor-pointer shrink-0 disabled:opacity-50 ${
-              isDark
-                ? 'text-zinc-300 hover:text-white hover:bg-purple-950/60 border-purple-900/40'
-                : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100 border-slate-200'
-            }`}
+          <ActionTooltip
+            title="Fechar Confirmação"
+            description="Cancelar ação e fechar janela de confirmação."
+            accent="red"
           >
-            <X className="w-4 h-4" />
-          </button>
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isLoading}
+              aria-label="Fechar Confirmação"
+              className="mandado-toolbar-btn mandado-btn-red w-8 h-8 shrink-0 disabled:opacity-50"
+            >
+              <X className="w-4 h-4 stroke-[2.5]" />
+            </button>
+          </ActionTooltip>
         </div>
 
         {/* Action Buttons */}

@@ -29,6 +29,7 @@ import { formatCPF, formatPhone, getUserInitials, calculateAttemptNumber, format
 import { DelegadoSelectorModal } from './DelegadoSelectorModal';
 import { DelegadoInfo, delegadoService } from '../services/delegadoService';
 import { useTheme } from '../context/ThemeContext';
+import { ActionTooltip } from './ActionTooltip';
 
 interface OitivaModalProps {
   isOpen: boolean;
@@ -461,38 +462,46 @@ export const OitivaModal: React.FC<OitivaModalProps> = ({
                 </div>
               )}
 
-              <button
-                id="btn-save-oitiva-header"
-                type="button"
-                onClick={(e) => {
-                  e.preventDefault();
-                  handleSubmit(e as any);
-                }}
-                disabled={isSubmitting}
-                className={`flex items-center gap-1.5 px-4 py-2 border-2 rounded-xl text-xs font-bold transition-all cursor-pointer disabled:opacity-50 hover:scale-[1.02] active:scale-95 ${
-                  isDark
-                    ? 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white border-emerald-400/80 shadow-md shadow-emerald-950/60'
-                    : 'bg-emerald-200 hover:bg-emerald-300 text-emerald-950 border-emerald-500 shadow-sm font-black'
-                }`}
-                title="Salvar Oitiva Imediatamente"
+              <ActionTooltip
+                title={initialData ? 'Salvar Alterações' : 'Salvar Nova Oitiva'}
+                description="Valida os campos preenchidos e grava imediatamente os dados desta oitiva na agenda."
+                icon={<Save className="w-3.5 h-3.5" />}
+                accent="green"
+                statusLabel={isSubmitting ? 'Salvando...' : undefined}
               >
-                <Save className="w-4 h-4" />
-                <span>{isSubmitting ? 'Salvando...' : (initialData ? 'Salvar Alterações' : 'Salvar Oitiva')}</span>
-              </button>
+                <button
+                  id="btn-save-oitiva-header"
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleSubmit(e as any);
+                  }}
+                  disabled={isSubmitting}
+                  aria-label={initialData ? 'Salvar alterações da oitiva' : 'Salvar nova oitiva'}
+                  className="mandado-toolbar-btn mandado-btn-green w-10 h-10 disabled:opacity-50"
+                >
+                  <Save className={`w-4 h-4 ${isSubmitting ? 'animate-pulse' : ''}`} />
+                </button>
+              </ActionTooltip>
 
-              <button
-                id="btn-close-oitiva-modal"
-                type="button"
-                onClick={onClose}
-                className={`p-2 rounded-xl border transition-colors cursor-pointer ${
-                  isDark
-                    ? 'text-zinc-300 hover:text-white rounded-xl hover:bg-purple-950/60 border-purple-900/40 hover:border-purple-500/50'
-                    : 'text-slate-600 hover:text-slate-900 rounded-xl hover:bg-slate-200 border-slate-300'
-                }`}
-                title="Fechar Janela"
+              <div className={`w-px h-7 mx-0.5 ${isDark ? 'bg-purple-500/30' : 'bg-slate-300'}`} />
+
+              <ActionTooltip
+                title="Fechar Formulário"
+                description="Fecha esta janela sem salvar novas alterações pendentes."
+                icon={<X className="w-3.5 h-3.5" />}
+                accent="red"
               >
-                <X className="w-5 h-5" />
-              </button>
+                <button
+                  id="btn-close-oitiva-modal"
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Fechar janela"
+                  className="mandado-toolbar-btn mandado-btn-red w-10 h-10"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </ActionTooltip>
             </div>
           </div>
 

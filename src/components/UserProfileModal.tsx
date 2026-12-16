@@ -43,6 +43,7 @@ import { UserProfile, DuplicateUserGroup, Oitiva, CalendarSpecialDate } from '..
 import { authService } from '../services/authService';
 import { UnifyDuplicatesModal } from './UnifyDuplicatesModal';
 import { UserBackupPanel } from './UserBackupPanel';
+import { ActionTooltip } from './ActionTooltip';
 import { useTheme } from '../context/ThemeContext';
 import { getUserInitials } from '../utils/formatters';
 
@@ -613,17 +614,20 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            className={`p-2 rounded-xl transition-colors border cursor-pointer ${
-              isDark 
-                ? 'text-zinc-300 hover:text-white hover:bg-purple-950/60 border-purple-900/40' 
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200 border-slate-300'
-            }`}
+          <ActionTooltip
+            title="Fechar Perfil"
+            description="Fechar a janela de perfil e gerenciamento de usuários."
+            accent="red"
           >
-            <X className="w-5 h-5" />
-          </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Fechar"
+              className="mandado-toolbar-btn mandado-btn-red w-10 h-10 shrink-0"
+            >
+              <X className="w-5 h-5 stroke-[2.5]" />
+            </button>
+          </ActionTooltip>
         </div>
 
         {/* Tab Navigation */}
@@ -1923,13 +1927,20 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setViewingTargetUser(null)}
-                className={`p-1.5 rounded-lg cursor-pointer ${isDark ? 'text-zinc-400 hover:text-white' : 'text-slate-400 hover:text-slate-800'}`}
+              <ActionTooltip
+                title="Fechar Ficha"
+                description="Fechar visualização completa da ficha cadastral."
+                accent="red"
               >
-                <X className="w-4 h-4" />
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setViewingTargetUser(null)}
+                  aria-label="Fechar Ficha"
+                  className="mandado-toolbar-btn mandado-btn-red w-8 h-8 shrink-0"
+                >
+                  <X className="w-4 h-4 stroke-[2.5]" />
+                </button>
+              </ActionTooltip>
             </div>
 
             <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
@@ -2115,13 +2126,20 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 </div>
                 <h3 className={`text-sm font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>Criar Novo Usuário (Admin)</h3>
               </div>
-              <button
-                type="button"
-                onClick={() => setIsCreatingUser(false)}
-                className={`p-1.5 rounded-lg cursor-pointer ${isDark ? 'text-zinc-400 hover:text-white' : 'text-slate-400 hover:text-slate-800'}`}
+              <ActionTooltip
+                title="Fechar Cadastro"
+                description="Cancelar criação de novo usuário e fechar janela."
+                accent="red"
               >
-                <X className="w-4 h-4" />
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setIsCreatingUser(false)}
+                  aria-label="Fechar Cadastro"
+                  className="mandado-toolbar-btn mandado-btn-red w-8 h-8 shrink-0"
+                >
+                  <X className="w-4 h-4 stroke-[2.5]" />
+                </button>
+              </ActionTooltip>
             </div>
 
             <form onSubmit={handleAdminCreateUserSubmit} className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
@@ -2498,13 +2516,20 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setEditingTargetUser(null)}
-                className={`p-1.5 rounded-lg cursor-pointer ${isDark ? 'text-zinc-400 hover:text-white' : 'text-slate-400 hover:text-slate-800'}`}
+              <ActionTooltip
+                title="Fechar Edição"
+                description="Cancelar edição dos dados cadastrais e fechar janela."
+                accent="red"
               >
-                <X className="w-4 h-4" />
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setEditingTargetUser(null)}
+                  aria-label="Fechar Edição"
+                  className="mandado-toolbar-btn mandado-btn-red w-8 h-8 shrink-0"
+                >
+                  <X className="w-4 h-4 stroke-[2.5]" />
+                </button>
+              </ActionTooltip>
             </div>
 
             <form onSubmit={handleAdminEditUserSubmit} className="p-5 space-y-4 max-h-[78vh] overflow-y-auto">
@@ -2946,13 +2971,20 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 <AlertTriangle className="w-5 h-5" />
                 <h3 className="text-sm font-bold text-white">Confirmar Exclusão de Usuário</h3>
               </div>
-              <button
-                type="button"
-                onClick={() => setDeletingTargetUser(null)}
-                className="p-1.5 text-zinc-400 hover:text-white rounded-lg cursor-pointer"
+              <ActionTooltip
+                title="Fechar Confirmação"
+                description="Cancelar exclusão de usuário e fechar janela."
+                accent="red"
               >
-                <X className="w-4 h-4" />
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setDeletingTargetUser(null)}
+                  aria-label="Fechar Confirmação"
+                  className="mandado-toolbar-btn mandado-btn-red w-8 h-8 shrink-0"
+                >
+                  <X className="w-4 h-4 stroke-[2.5]" />
+                </button>
+              </ActionTooltip>
             </div>
 
             <div className="p-5 space-y-4">

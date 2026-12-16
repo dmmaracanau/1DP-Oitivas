@@ -3,6 +3,7 @@ import { X, Printer, Calendar, FileText, Download, HardDrive, Mail } from 'lucid
 import { Oitiva, UserProfile } from '../types/oitiva';
 import { formatDateBR, resolveOipInitials } from '../utils/formatters';
 import { OfficialCeHeader } from './OfficialCeHeader';
+import { ActionTooltip } from './ActionTooltip';
 
 interface PrintPautaModalProps {
   isOpen: boolean;
@@ -66,45 +67,80 @@ export const PrintPautaModal: React.FC<PrintPautaModalProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap justify-end">
             {!readOnly && onOpenWorkspaceWithPauta && (
               <>
-                <button
-                  id="pauta-export-drive-btn"
-                  onClick={() => onOpenWorkspaceWithPauta('drive')}
-                  className="flex items-center gap-1.5 px-3 py-2 bg-[#1b152d] hover:bg-amber-950/60 text-amber-300 border-2 border-amber-500/50 rounded-xl text-xs font-bold transition-all"
+                <ActionTooltip
                   title="Salvar Pauta no Google Drive"
+                  description="Abre a integração com o Google Drive para arquivar a pauta oficial na nuvem."
+                  icon={<HardDrive className="w-3.5 h-3.5" />}
+                  accent="gold"
                 >
-                  <HardDrive className="w-3.5 h-3.5 text-amber-400" />
-                  <span className="hidden sm:inline">Salvar no Drive</span>
-                </button>
+                  <button
+                    id="pauta-export-drive-btn"
+                    type="button"
+                    onClick={() => onOpenWorkspaceWithPauta('drive')}
+                    aria-label="Salvar Pauta no Google Drive"
+                    className="mandado-toolbar-btn mandado-btn-gold w-10 h-10"
+                  >
+                    <HardDrive className="w-4 h-4" />
+                  </button>
+                </ActionTooltip>
 
-                <button
-                  id="pauta-send-gmail-btn"
-                  onClick={() => onOpenWorkspaceWithPauta('gmail')}
-                  className="flex items-center gap-1.5 px-3 py-2 bg-[#1b152d] hover:bg-rose-950/60 text-rose-300 border-2 border-rose-500/50 rounded-xl text-xs font-bold transition-all"
+                <ActionTooltip
                   title="Enviar Pauta por Gmail"
+                  description="Prepara o envio da pauta oficial de oitivas por e-mail através do Gmail."
+                  icon={<Mail className="w-3.5 h-3.5" />}
+                  accent="orange"
                 >
-                  <Mail className="w-3.5 h-3.5 text-rose-400" />
-                  <span className="hidden sm:inline">Enviar por Gmail</span>
-                </button>
+                  <button
+                    id="pauta-send-gmail-btn"
+                    type="button"
+                    onClick={() => onOpenWorkspaceWithPauta('gmail')}
+                    aria-label="Enviar Pauta por Gmail"
+                    className="mandado-toolbar-btn mandado-btn-orange w-10 h-10"
+                  >
+                    <Mail className="w-4 h-4" />
+                  </button>
+                </ActionTooltip>
+
+                <div className="w-px h-7 mx-0.5 bg-purple-500/30" />
               </>
             )}
 
-            <button
-              onClick={handlePrint}
-              className="flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-500 hover:to-purple-600 text-white border-2 border-purple-300 rounded-xl text-xs font-bold shadow-lg shadow-purple-900/60 transition-all cursor-pointer"
+            <ActionTooltip
+              title="Imprimir Pauta / Salvar PDF"
+              description="Abre a janela de impressão do navegador com a pauta oficial formatada para impressão ou PDF."
+              icon={<Printer className="w-3.5 h-3.5" />}
+              accent="blue"
             >
-              <Printer className="w-4 h-4" />
-              <span>Imprimir / PDF</span>
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-2 text-zinc-300 hover:text-white rounded-xl hover:bg-purple-950/60 border border-purple-900/40"
+              <button
+                type="button"
+                onClick={handlePrint}
+                aria-label="Imprimir Pauta Oficial"
+                className="mandado-toolbar-btn mandado-btn-blue w-10 h-10"
+              >
+                <Printer className="w-4 h-4" />
+              </button>
+            </ActionTooltip>
+
+            <div className="w-px h-7 mx-0.5 bg-purple-500/30" />
+
+            <ActionTooltip
+              title="Fechar Janela"
+              description="Fecha a pré-visualização da pauta oficial e retorna à agenda."
+              icon={<X className="w-3.5 h-3.5" />}
+              accent="red"
             >
-              <X className="w-5 h-5" />
-            </button>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Fechar janela"
+                className="mandado-toolbar-btn mandado-btn-red w-10 h-10"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </ActionTooltip>
           </div>
         </div>
 

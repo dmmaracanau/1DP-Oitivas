@@ -11,6 +11,7 @@ import { getDaysInMonth } from 'date-fns';
 import { Oitiva } from '../types/oitiva';
 import { hapticSelection } from '../utils/haptics';
 import { useTheme } from '../context/ThemeContext';
+import { ActionTooltip } from './ActionTooltip';
 
 const MONTH_NAMES = [
   'Janeiro',
@@ -250,16 +251,20 @@ export const MonthYearPicker: React.FC<MonthYearPickerProps> = ({
               </span>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setIsOpen(false)}
-              className={`p-1 rounded-lg transition-colors cursor-pointer ${
-                isDark ? 'text-zinc-400 hover:text-white hover:bg-purple-900/50' : 'text-slate-400 hover:text-slate-800 hover:bg-slate-200'
-              }`}
-              title="Fechar seletor"
+            <ActionTooltip
+              title="Fechar Seletor"
+              description="Fechar navegação rápida de mês e ano."
+              accent="red"
             >
-              <X className="w-4 h-4" />
-            </button>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                aria-label="Fechar Seletor"
+                className="mandado-toolbar-btn mandado-btn-red w-7 h-7 shrink-0"
+              >
+                <X className="w-3.5 h-3.5 stroke-[2.5]" />
+              </button>
+            </ActionTooltip>
           </div>
 
           {/* Year Navigation Strip */}
@@ -268,25 +273,27 @@ export const MonthYearPicker: React.FC<MonthYearPickerProps> = ({
               isDark ? 'bg-[#110c21] border-purple-900/40' : 'bg-purple-50/40 border-slate-200'
             }`}
           >
-            <button
-              type="button"
-              onClick={() => {
-                hapticSelection();
-                if (mode === 'months') {
-                  setPickerYear((y) => y - 1);
-                } else {
-                  setYearRangeStart((s) => s - 12);
-                }
-              }}
-              className={`p-1.5 rounded-xl border transition-colors cursor-pointer ${
-                isDark
-                  ? 'bg-[#1b1433] hover:bg-purple-900/50 border-purple-700/50 text-zinc-200'
-                  : 'bg-white hover:bg-purple-100 border-slate-300 text-slate-800'
-              }`}
-              title={mode === 'months' ? 'Ano anterior' : 'Anos anteriores'}
+            <ActionTooltip
+              title={mode === 'months' ? 'Ano Anterior' : 'Anos Anteriores'}
+              description={mode === 'months' ? 'Recuar um ano no seletor rápido.' : 'Recuar 12 anos na grade.'}
+              accent="gray"
             >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
+              <button
+                type="button"
+                onClick={() => {
+                  hapticSelection();
+                  if (mode === 'months') {
+                    setPickerYear((y) => y - 1);
+                  } else {
+                    setYearRangeStart((s) => s - 12);
+                  }
+                }}
+                aria-label={mode === 'months' ? 'Ano Anterior' : 'Anos Anteriores'}
+                className="mandado-toolbar-btn mandado-btn-gray w-8 h-8 shrink-0"
+              >
+                <ChevronLeft className="w-4 h-4 stroke-[2.5]" />
+              </button>
+            </ActionTooltip>
 
             <button
               type="button"
@@ -314,25 +321,27 @@ export const MonthYearPicker: React.FC<MonthYearPickerProps> = ({
               />
             </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                hapticSelection();
-                if (mode === 'months') {
-                  setPickerYear((y) => y + 1);
-                } else {
-                  setYearRangeStart((s) => s + 12);
-                }
-              }}
-              className={`p-1.5 rounded-xl border transition-colors cursor-pointer ${
-                isDark
-                  ? 'bg-[#1b1433] hover:bg-purple-900/50 border-purple-700/50 text-zinc-200'
-                  : 'bg-white hover:bg-purple-100 border-slate-300 text-slate-800'
-              }`}
-              title={mode === 'months' ? 'Próximo ano' : 'Próximos anos'}
+            <ActionTooltip
+              title={mode === 'months' ? 'Próximo Ano' : 'Próximos Anos'}
+              description={mode === 'months' ? 'Avançar um ano no seletor rápido.' : 'Avançar 12 anos na grade.'}
+              accent="gray"
             >
-              <ChevronRight className="w-4 h-4" />
-            </button>
+              <button
+                type="button"
+                onClick={() => {
+                  hapticSelection();
+                  if (mode === 'months') {
+                    setPickerYear((y) => y + 1);
+                  } else {
+                    setYearRangeStart((s) => s + 12);
+                  }
+                }}
+                aria-label={mode === 'months' ? 'Próximo Ano' : 'Próximos Anos'}
+                className="mandado-toolbar-btn mandado-btn-gray w-8 h-8 shrink-0"
+              >
+                <ChevronRight className="w-4 h-4 stroke-[2.5]" />
+              </button>
+            </ActionTooltip>
           </div>
 
           {/* Grid Body: 12 Months OR 12 Years */}

@@ -17,6 +17,7 @@ import { DelegadoInfo, delegadoService, AuthorityCategory } from '../services/de
 import { UserProfile } from '../types/oitiva';
 import { ConfirmModal } from './ConfirmModal';
 import { useTheme } from '../context/ThemeContext';
+import { ActionTooltip } from './ActionTooltip';
 
 interface DelegadoSelectorModalProps {
   isOpen: boolean;
@@ -246,18 +247,20 @@ export const DelegadoSelectorModal: React.FC<DelegadoSelectorModalProps> = ({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={onClose}
-              className={`p-2 rounded-xl border transition-colors cursor-pointer ${
-                isDark 
-                  ? 'text-zinc-300 hover:text-white hover:bg-purple-950/60 border-purple-900/40 hover:border-purple-500/50' 
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200 border-slate-300'
-              }`}
-              title="Fechar Janela"
+            <ActionTooltip
+              title="Fechar Catálogo"
+              description="Fechar a janela de autoridades policiais e oficiais de investigação."
+              accent="red"
             >
-              <X className="w-5 h-5" />
-            </button>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Fechar Catálogo"
+                className="mandado-toolbar-btn mandado-btn-red w-10 h-10 shrink-0"
+              >
+                <X className="w-5 h-5 stroke-[2.5]" />
+              </button>
+            </ActionTooltip>
           </div>
 
           {/* CATEGORY TABS: DPC vs OIP */}

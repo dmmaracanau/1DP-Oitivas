@@ -14,11 +14,13 @@ import {
   Printer,
   CheckCircle2,
   AlertCircle,
-  Lock
+  Lock,
+  Plus
 } from 'lucide-react';
 import { Oitiva, HearingStatus, HearingRole } from '../types/oitiva';
 import { formatDateBR, getRoleBadgeClasses, getStatusBadgeClasses, generateWhatsAppReminder, getCreatorFullName } from '../utils/formatters';
 import { useTheme } from '../context/ThemeContext';
+import { ActionTooltip } from './ActionTooltip';
 
 interface OitivaListViewProps {
   oitivas: Oitiva[];
@@ -161,32 +163,37 @@ export const OitivaListView: React.FC<OitivaListViewProps> = ({
             </select>
 
             {!readOnly && onExportBackup && (
-              <button
-                type="button"
-                onClick={onExportBackup}
-                className={`flex items-center gap-1.5 px-3.5 py-2 border-2 rounded-xl text-xs font-bold shadow-sm transition-all cursor-pointer ${
-                  isDark 
-                    ? 'bg-[#121b3b] hover:bg-[#1a2856] text-blue-200 hover:text-white border-blue-500/70 hover:border-blue-400' 
-                    : 'bg-blue-50 hover:bg-blue-100 text-blue-950 border-blue-300 hover:border-blue-400 font-bold'
-                }`}
-                title="Exportar Backup das oitivas cadastradas em arquivo JSON"
+              <ActionTooltip
+                title="Exportar Backup"
+                description="Baixar arquivo JSON de segurança com todas as oitivas cadastradas."
+                accent="purple"
               >
-                <Download className="w-3.5 h-3.5 text-blue-500" />
-                <span>Exportar Backup</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={onExportBackup}
+                  aria-label="Exportar Backup"
+                  className="mandado-toolbar-btn mandado-btn-purple w-10 h-10"
+                >
+                  <Download className="w-4 h-4 stroke-[2.5]" />
+                </button>
+              </ActionTooltip>
             )}
 
             {!readOnly && (
-              <button
-                onClick={onAddOitiva}
-                className={`px-4 py-2 border-2 rounded-xl text-xs font-black shadow-md transition-all cursor-pointer ${
-                  isDark 
-                    ? 'bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white border-purple-300 shadow-purple-950/80' 
-                    : 'bg-purple-600 hover:bg-purple-700 text-white border-purple-700 shadow-sm'
-                }`}
+              <ActionTooltip
+                title="Nova Oitiva"
+                description="Abrir formulário para cadastrar uma nova oitiva no sistema."
+                accent="green"
               >
-                + Nova Oitiva
-              </button>
+                <button
+                  type="button"
+                  onClick={onAddOitiva}
+                  aria-label="Nova Oitiva"
+                  className="mandado-toolbar-btn mandado-btn-green w-10 h-10"
+                >
+                  <Plus className="w-5 h-5 stroke-[2.5]" />
+                </button>
+              </ActionTooltip>
             )}
           </div>
         </div>

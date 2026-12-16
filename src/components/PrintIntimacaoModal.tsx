@@ -7,7 +7,7 @@ import {
   FileText, 
   Edit3, 
   Download,
-  Phone,
+  MessageCircle,
   UserCheck,
   Hash,
   FilePlus2
@@ -25,6 +25,7 @@ import { DelegadoSelectorModal } from './DelegadoSelectorModal';
 import { WhatsAppShareModal } from './WhatsAppShareModal';
 import { IntimationNumberPromptModal } from './IntimationNumberPromptModal';
 import { AdditionalInfoModal } from './AdditionalInfoModal';
+import { ActionTooltip } from './ActionTooltip';
 import { DelegadoInfo, delegadoService } from '../services/delegadoService';
 import { downloadMandadoPdf, MandadoPdfData } from '../utils/pdfGenerator';
 import { oitivaService, DEFAULT_SHARED_GUEST_UID } from '../services/oitivaService';
@@ -261,13 +262,13 @@ Policial encarregado: ___________________________________ em ______/______/_____
         <div className="bg-[#120f1e] border-2 border-purple-900/60 rounded-3xl w-[95vw] max-w-[95vw] h-[95vh] max-h-[95vh] overflow-hidden shadow-2xl shadow-purple-950/80 my-auto flex flex-col print-modal-container">
           
           {/* Modal Controls Header (Hidden in Print) */}
-          <div className="p-4 border-b-2 border-purple-900/40 bg-[#161226] flex items-center justify-between no-print shrink-0 flex-wrap gap-2">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-purple-600 to-purple-950 border-2 border-purple-400/40 flex items-center justify-center text-purple-200 shadow-md">
+          <div className="px-4 py-3.5 border-b-2 border-purple-900/40 bg-[#161226] flex items-center justify-between no-print shrink-0 flex-wrap gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-purple-600 to-purple-950 border-2 border-purple-400/40 flex items-center justify-center text-purple-200 shadow-md shrink-0">
                 <FileText className="w-5 h-5" />
               </div>
-              <div>
-                <div className="flex items-center gap-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
                   <h2 className="text-base font-bold text-white tracking-tight">
                     Mandado de Intimação Oficial
                   </h2>
@@ -283,127 +284,205 @@ Policial encarregado: ___________________________________ em ______/______/_____
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-zinc-400">
+                <p className="text-xs text-zinc-400 truncate">
                   1ª Delegacia Metropolitana de Maracanaú • PCCE
                 </p>
               </div>
             </div>
 
-            {/* Action Toolbar */}
+            {/* Action Toolbar: Reordenada por grupo lógico, colorida e apenas ícones (exceto Nº da Intimação) */}
             <div className="flex items-center gap-2 flex-wrap justify-end">
               {!readOnly && (
                 <>
-                  <button
-                    type="button"
-                    onClick={() => setIsPromptModalOpen(true)}
-                    className="flex items-center gap-1.5 px-3 py-2 bg-purple-950/80 hover:bg-purple-900 text-purple-300 border-2 border-purple-500/40 rounded-xl text-xs font-bold transition-all cursor-pointer"
-                    title="Alterar Número da Intimação e Tentativa"
-                  >
-                    <Hash className="w-3.5 h-3.5" />
-                    <span>Nº Intimação ({intimationNumber})</span>
-                  </button>
+                  {/* Grupo 1: Configuração e Edição do Mandado */}
+                  <div className="flex items-center gap-2">
+                    {/* Nº da Intimação — Roxo (único botão com texto indicando o número atual) */}
+                    <ActionTooltip
+                      title="Número da Intimação"
+                      description="Altera o número oficial da intimação (NN/AAAA) e a quantidade de tentativas exibidas no mandado."
+                      icon={<Hash className="w-3.5 h-3.5" />}
+                      accent="purple"
+                      statusLabel={`${attemptNumber}ª Tentativa`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setIsPromptModalOpen(true)}
+                        aria-label={`Número da Intimação atual: ${intimationNumber}`}
+                        className="mandado-toolbar-btn mandado-btn-purple h-10 px-3 gap-1.5 text-xs font-mono tracking-tight"
+                      >
+                        <Hash className="w-3.5 h-3.5 shrink-0" />
+                        <span>Nº {intimationNumber}</span>
+                      </button>
+                    </ActionTooltip>
 
-                  <button
-                    type="button"
-                    onClick={() => setIsDelegadoModalOpen(true)}
-                    className="flex items-center gap-1.5 px-3 py-2 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border-2 border-amber-500/40 rounded-xl text-xs font-bold transition-all cursor-pointer"
-                    title="Trocar Delegado(a) Signatário(a)"
-                  >
-                    <UserCheck className="w-3.5 h-3.5" />
-                    <span className="hidden sm:inline">Trocar Delegado</span>
-                  </button>
+                    {/* Trocar Delegado — Dourado */}
+                    <ActionTooltip
+                      title="Trocar Delegado(a)"
+                      description="Seleciona outro(a) Delegado(a) de Polícia Civil signatário(a) para assinar este mandado."
+                      icon={<UserCheck className="w-3.5 h-3.5" />}
+                      accent="gold"
+                      statusLabel={officerName ? officerName.split(' ')[0] : undefined}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setIsDelegadoModalOpen(true)}
+                        aria-label="Trocar Delegado Signatário"
+                        className="mandado-toolbar-btn mandado-btn-gold w-10 h-10"
+                      >
+                        <UserCheck className="w-4 h-4" />
+                      </button>
+                    </ActionTooltip>
 
-                  <button
-                    type="button"
-                    onClick={() => setIsEditing(!isEditing)}
-                    className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border-2 transition-all cursor-pointer ${
-                      isEditing
-                        ? 'bg-purple-600 text-white border-purple-400'
-                        : 'bg-[#1b152d] text-zinc-300 hover:text-white border-purple-900/60 hover:bg-purple-950/50'
-                    }`}
-                    title="Ajustar dados antes de baixar"
-                  >
-                    <Edit3 className="w-3.5 h-3.5" />
-                    <span className="hidden sm:inline">{isEditing ? 'Visualizar' : 'Editar Dados'}</span>
-                  </button>
+                    {/* Editar Dados — Branco */}
+                    <ActionTooltip
+                      title={isEditing ? 'Fechar Edição Rápida' : 'Editar Dados do Mandado'}
+                      description="Abre ou recolhe os campos rápidos para ajustar procedimento, OIP, intimado, endereço, telefone, data e horário antes de emitir."
+                      icon={<Edit3 className="w-3.5 h-3.5" />}
+                      accent="white"
+                      statusLabel={isEditing ? 'Ativo' : undefined}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setIsEditing(!isEditing)}
+                        aria-label={isEditing ? 'Fechar edição dos dados' : 'Editar dados do mandado'}
+                        className={`mandado-toolbar-btn mandado-btn-white w-10 h-10 ${
+                          isEditing ? 'mandado-btn-white-active' : ''
+                        }`}
+                      >
+                        <Edit3 className="w-4 h-4" />
+                        {isEditing && (
+                          <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-purple-600 border-2 border-white shadow-sm" />
+                        )}
+                      </button>
+                    </ActionTooltip>
 
-                  <button
-                    id="btn-add-additional-info-pdf"
-                    type="button"
-                    onClick={() => setIsAdditionalInfoModalOpen(true)}
-                    className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold border-2 transition-all cursor-pointer shadow-md ${
-                      additionalInfo.trim()
-                        ? isDark
-                          ? 'bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-black border-amber-300 shadow-amber-950/60'
-                          : 'bg-amber-300 hover:bg-amber-400 text-amber-950 border-amber-500 shadow-amber-200/70'
-                        : isDark
-                          ? 'bg-gradient-to-r from-amber-500/25 to-orange-500/20 hover:from-amber-500/40 hover:to-orange-500/35 text-amber-200 border-amber-400/80 shadow-amber-950/40'
-                          : 'bg-amber-100 hover:bg-amber-200 text-amber-950 border-amber-500 shadow-amber-200/50'
-                    }`}
-                    title="Adicionar informações extras logo após o endereço no Mandado PDF"
-                  >
-                    <FilePlus2 className="w-3.5 h-3.5 shrink-0" />
-                    <span>Adicionar Informações</span>
-                    {additionalInfo.trim() && (
-                      <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-black ${
-                        isDark ? 'bg-black/20 text-black' : 'bg-amber-950/15 text-amber-950'
-                      }`}>
-                        ✓
-                      </span>
-                    )}
-                  </button>
+                    {/* Adicionar Informações — Laranja */}
+                    <ActionTooltip
+                      title="Adicionar Informações Extras"
+                      description="Insere observações ou instruções complementares no corpo do mandado, logo abaixo do endereço do intimado."
+                      icon={<FilePlus2 className="w-3.5 h-3.5" />}
+                      accent="orange"
+                      statusLabel={additionalInfo.trim() ? 'Preenchido' : undefined}
+                    >
+                      <button
+                        id="btn-add-additional-info-pdf"
+                        type="button"
+                        onClick={() => setIsAdditionalInfoModalOpen(true)}
+                        aria-label="Adicionar informações extras ao mandado"
+                        className="mandado-toolbar-btn mandado-btn-orange w-10 h-10"
+                      >
+                        <FilePlus2 className="w-4 h-4" />
+                        {additionalInfo.trim() && (
+                          <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-emerald-500 border-2 border-white flex items-center justify-center shadow-sm">
+                            <Check className="w-2.5 h-2.5 text-white" />
+                          </span>
+                        )}
+                      </button>
+                    </ActionTooltip>
+                  </div>
+
+                  <div className={`hidden sm:block w-px h-7 mx-0.5 ${isDark ? 'bg-purple-500/30' : 'bg-slate-300'}`} />
                 </>
               )}
 
-              <button
-                type="button"
-                onClick={handleCopyText}
-                className="flex items-center gap-1.5 px-3 py-2 bg-[#1b152d] hover:bg-purple-950/50 text-zinc-300 hover:text-white border-2 border-purple-900/60 rounded-xl text-xs font-bold transition-all cursor-pointer"
-                title="Copiar texto da intimação"
-              >
-                {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                <span className="hidden sm:inline">{copied ? 'Copiado!' : 'Copiar Texto'}</span>
-              </button>
+              {/* Grupo 2: Compartilhamento, Download e Impressão */}
+              <div className="flex items-center gap-2">
+                {/* Copiar Texto — Cinza */}
+                <ActionTooltip
+                  title="Copiar Texto da Intimação"
+                  description="Copia todo o conteúdo textual do mandado para a área de transferência."
+                  icon={copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  accent="gray"
+                  statusLabel={copied ? 'Copiado!' : undefined}
+                >
+                  <button
+                    type="button"
+                    onClick={handleCopyText}
+                    aria-label="Copiar texto da intimação"
+                    className="mandado-toolbar-btn mandado-btn-gray w-10 h-10"
+                  >
+                    {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                  </button>
+                </ActionTooltip>
 
-              {!readOnly && (
+                {/* WhatsApp — Verde */}
+                {!readOnly && (
+                  <ActionTooltip
+                    title="Enviar por WhatsApp"
+                    description="Prepara a notificação do intimado via WhatsApp com mensagem formatada e orientação para anexar o PDF."
+                    icon={<MessageCircle className="w-3.5 h-3.5" />}
+                    accent="green"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setIsWhatsAppModalOpen(true)}
+                      aria-label="Notificar por WhatsApp"
+                      className="mandado-toolbar-btn mandado-btn-green w-10 h-10"
+                    >
+                      <MessageCircle className="w-4 h-4" />
+                    </button>
+                  </ActionTooltip>
+                )}
+
+                {/* Download do Mandado PDF — Roxo */}
+                <ActionTooltip
+                  title="Fazer Download da Intimação (PDF)"
+                  description={
+                    readOnly
+                      ? 'Gera e baixa imediatamente o arquivo PDF oficial deste Mandado de Intimação em formato A4.'
+                      : 'Solicita confirmação do número e tentativa da intimação e gera o download do arquivo PDF oficial em formato A4.'
+                  }
+                  icon={downloaded ? <Check className="w-3.5 h-3.5" /> : <Download className="w-3.5 h-3.5" />}
+                  accent="purple"
+                  statusLabel={downloaded ? 'Baixado!' : undefined}
+                >
+                  <button
+                    id="btn-download-mandado"
+                    type="button"
+                    onClick={handleOpenDownloadPrompt}
+                    aria-label="Fazer Download da Intimação em PDF"
+                    className="mandado-toolbar-btn mandado-btn-purple w-10 h-10"
+                  >
+                    {downloaded ? <Check className="w-4 h-4" /> : <Download className="w-4 h-4" />}
+                  </button>
+                </ActionTooltip>
+
+                {/* Imprimir direto pelo navegador — Azul */}
+                <ActionTooltip
+                  title="Imprimir pelo Navegador"
+                  description="Abre a janela de impressão do navegador com o mandado ajustado em folha A4 limpa, idêntica ao PDF."
+                  icon={<Printer className="w-3.5 h-3.5" />}
+                  accent="blue"
+                >
+                  <button
+                    type="button"
+                    onClick={handlePrintBrowser}
+                    aria-label="Imprimir direto pelo navegador"
+                    className="mandado-toolbar-btn mandado-btn-blue w-10 h-10"
+                  >
+                    <Printer className="w-4 h-4" />
+                  </button>
+                </ActionTooltip>
+              </div>
+
+              <div className={`w-px h-7 mx-0.5 ${isDark ? 'bg-purple-500/30' : 'bg-slate-300'}`} />
+
+              {/* Grupo 3: Fechar — Vermelho */}
+              <ActionTooltip
+                title="Fechar Janela"
+                description="Fecha a pré-visualização do Mandado de Intimação e retorna à tela anterior."
+                icon={<X className="w-3.5 h-3.5" />}
+                accent="red"
+              >
                 <button
                   type="button"
-                  onClick={() => setIsWhatsAppModalOpen(true)}
-                  className="flex items-center gap-1.5 px-3 py-2 bg-emerald-950/80 hover:bg-emerald-900 text-emerald-300 border-2 border-emerald-500/50 rounded-xl text-xs font-bold transition-all cursor-pointer"
-                  title="Notificar por WhatsApp (Texto + PDF)"
+                  onClick={onClose}
+                  aria-label="Fechar janela"
+                  className="mandado-toolbar-btn mandado-btn-red w-10 h-10"
                 >
-                  <Phone className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">WhatsApp</span>
+                  <X className="w-4 h-4" />
                 </button>
-              )}
-
-              {/* Botão de Download: Pede o número da intimação se acionado (download direto em somente leitura) */}
-              <button
-                id="btn-download-mandado"
-                onClick={handleOpenDownloadPrompt}
-                className="flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-purple-900/50 border-2 border-purple-400/50 transition-all cursor-pointer"
-                title={readOnly ? 'Fazer Download do Mandado em PDF' : 'Fazer Download do Mandado em PDF (Pede o número da intimação)'}
-              >
-                {downloaded ? <Check className="w-4 h-4 text-emerald-300" /> : <Download className="w-4 h-4" />}
-                <span>{downloaded ? 'Baixado!' : 'Fazer Download da Intimação'}</span>
-              </button>
-
-              {/* Opção secundária para impressão direta no navegador */}
-              <button
-                onClick={handlePrintBrowser}
-                className="p-2 text-zinc-400 hover:text-white rounded-xl hover:bg-purple-950/40 border border-purple-900/40 transition-colors"
-                title="Imprimir direto pelo navegador"
-              >
-                <Printer className="w-4 h-4" />
-              </button>
-
-              <button
-                onClick={onClose}
-                className="p-2 text-zinc-400 hover:text-white rounded-xl hover:bg-purple-950/40 transition-colors"
-                title="Fechar"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              </ActionTooltip>
             </div>
           </div>
 

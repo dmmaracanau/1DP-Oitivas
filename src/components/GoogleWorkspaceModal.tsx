@@ -9,6 +9,7 @@ import { authService } from '../services/authService';
 import { calendarService, GoogleCalendarEvent } from '../services/calendarService';
 import { gmailService } from '../services/gmailService';
 import { driveService, GoogleDriveFile } from '../services/driveService';
+import { ActionTooltip } from './ActionTooltip';
 
 interface GoogleWorkspaceModalProps {
   isOpen: boolean;
@@ -312,14 +313,21 @@ export const GoogleWorkspaceModal = ({
             </div>
           </div>
 
-          <button
-            id="close-google-workspace-modal-btn"
-            type="button"
-            onClick={onClose}
-            className="p-2 text-zinc-300 hover:text-white rounded-xl transition-colors hover:bg-purple-950/60 border border-purple-900/40"
+          <ActionTooltip
+            title="Fechar Google Workspace"
+            description="Fechar o painel de integração com Agenda, Gmail e Google Drive."
+            accent="red"
           >
-            <X className="w-5 h-5" />
-          </button>
+            <button
+              id="close-google-workspace-modal-btn"
+              type="button"
+              onClick={onClose}
+              aria-label="Fechar Google Workspace"
+              className="mandado-toolbar-btn mandado-btn-red w-10 h-10 shrink-0"
+            >
+              <X className="w-5 h-5 stroke-[2.5]" />
+            </button>
+          </ActionTooltip>
         </div>
 
         {/* Workspace Connection Banner if not connected */}

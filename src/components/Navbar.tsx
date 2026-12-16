@@ -25,11 +25,13 @@ import {
   UserX,
   ArrowLeftRight,
   Sun,
-  Moon
+  Moon,
+  Cloud
 } from 'lucide-react';
 import { UserProfile, HearingStatus } from '../types/oitiva';
 import { hapticSelection, hapticToggle } from '../utils/haptics';
 import { useTheme } from '../context/ThemeContext';
+import { ActionTooltip } from './ActionTooltip';
 
 interface NavbarProps {
   currentView: 'month' | 'week' | 'day' | 'list';
@@ -223,35 +225,20 @@ export const Navbar: React.FC<NavbarProps> = ({
                   hapticToggle();
                   toggleTheme();
                 }}
-                className={`inline-flex items-center justify-center w-8 h-8 rounded-xl border-2 transition-all active:scale-95 shadow-sm cursor-pointer ${
-                  isDark 
-                    ? 'bg-[#18112b] border-purple-700/60 text-purple-200 hover:text-white' 
-                    : 'bg-slate-100 border-slate-300 text-slate-800 hover:bg-slate-200'
-                }`}
-                title={isDark ? "Mudar para Modo Claro" : "Mudar para Modo Escuro"}
-                aria-label={isDark ? "Ativar Modo Claro" : "Ativar Modo Escuro"}
+                className={`mandado-toolbar-btn w-8 h-8 ${isDark ? 'mandado-btn-gold' : 'mandado-btn-indigo'}`}
+                aria-label={isDark ? 'Ativar Modo Claro' : 'Ativar Modo Escuro'}
               >
-                {isDark ? (
-                  <Sun className="w-4 h-4 text-amber-400" />
-                ) : (
-                  <Moon className="w-4 h-4 text-indigo-500" />
-                )}
+                {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
               </button>
 
               {/* Search Toggle */}
               <button
                 type="button"
                 onClick={() => setIsMobileSearchOpen(!isMobileSearchOpen)}
-                className={`p-1.5 rounded-xl border-2 transition-all ${
-                  isDark
-                    ? isMobileSearchOpen || searchQuery
-                      ? 'bg-purple-900/80 border-purple-300 text-white'
-                      : 'bg-[#18112b] border-purple-700/60 text-purple-200 hover:text-white'
-                    : isMobileSearchOpen || searchQuery
-                      ? 'bg-purple-100 border-purple-400 text-purple-950'
-                      : 'bg-slate-100 border-slate-300 text-slate-800 hover:bg-slate-200'
+                className={`mandado-toolbar-btn w-8 h-8 ${
+                  isMobileSearchOpen || searchQuery ? 'mandado-btn-purple' : 'mandado-btn-gray'
                 }`}
-                title="Buscar oitivas"
+                aria-label="Buscar oitivas"
               >
                 <Search className="w-4 h-4" />
               </button>
@@ -262,10 +249,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                   type="button"
                   id="mobile-btn-nova-oitiva"
                   onClick={onOpenNewModal}
-                  className="flex items-center gap-1 px-2.5 py-1.5 bg-gradient-to-r from-purple-600 to-indigo-600 active:from-purple-500 active:to-indigo-500 text-white border-2 border-purple-300/80 rounded-xl text-xs font-black shadow-md shadow-purple-950/80 active:scale-95 transition-all"
+                  className="mandado-toolbar-btn mandado-btn-green w-8 h-8"
+                  aria-label="Nova Oitiva"
                 >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Nova</span>
+                  <Plus className="w-4 h-4" />
                 </button>
               )}
 
@@ -274,15 +261,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                 type="button"
                 id="mobile-hamburger-btn"
                 onClick={() => setIsMobileDrawerOpen(true)}
-                className={`p-1.5 rounded-xl border-2 active:scale-95 shadow-md transition-all flex items-center justify-center ${
-                  isDark 
-                    ? 'border-purple-500/80 bg-gradient-to-b from-[#251849] to-[#160d2e] text-purple-200 hover:text-white hover:border-purple-300 shadow-purple-950/70' 
-                    : 'border-slate-300 bg-slate-100 text-slate-800 hover:bg-slate-200 shadow-slate-200'
-                }`}
-                title="Abrir Menu e Configurações"
+                className="mandado-toolbar-btn mandado-btn-indigo w-8 h-8"
                 aria-label="Abrir Menu e Configurações"
               >
-                <Menu className={`w-4 h-4 ${isDark ? 'text-purple-200' : 'text-slate-800'}`} />
+                <Menu className="w-4 h-4" />
               </button>
             </div>
 
@@ -443,177 +425,201 @@ export const Navbar: React.FC<NavbarProps> = ({
               <div className="flex items-center gap-2 shrink-0 ml-auto">
                 {/* All-Oitivas Toggle Button (Regular users only, right next to Theme Toggle) */}
                 {canToggleAllOitivas && onToggleShowAllOitivas && (
-                  <button
-                    id="all-oitivas-toggle-btn"
-                    type="button"
-                    role="switch"
-                    aria-checked={showAllOitivas}
-                    onClick={() => {
-                      hapticToggle();
-                      onToggleShowAllOitivas();
-                    }}
-                    className={`inline-flex items-center justify-center gap-2 h-9 px-3 rounded-xl border-2 transition-all cursor-pointer shadow-sm text-xs font-bold leading-none select-none active:scale-95 ${
+                  <ActionTooltip
+                    title={showAllOitivas ? 'Visualizando Todas as Oitivas' : 'Visualizando Minhas Oitivas'}
+                    description={
                       showAllOitivas
-                        ? isDark
-                          ? 'border-emerald-400 bg-emerald-950/95 text-emerald-100 hover:bg-emerald-900 shadow-emerald-950/70'
-                          : 'border-emerald-700 bg-emerald-600 text-white hover:bg-emerald-700 shadow-emerald-200'
-                        : isDark
-                          ? 'border-purple-700/60 bg-[#16102a] text-purple-200 hover:text-white hover:border-purple-400'
-                          : 'border-slate-300 bg-slate-100 text-slate-800 hover:bg-slate-200 hover:border-slate-400'
-                    }`}
-                    title={
-                      showAllOitivas
-                        ? 'Exibindo todas as oitivas do sistema (você edita apenas as suas). Clique para ver somente as suas.'
-                        : 'Exibindo apenas as suas oitivas. Clique para visualizar todas as oitivas cadastradas no sistema.'
+                        ? 'Mostra todas as oitivas cadastradas no sistema (edição permitida apenas nas suas). Clique para voltar às suas.'
+                        : 'Mostra apenas as suas oitivas por padrão. Clique para visualizar também as oitivas de outros servidores.'
                     }
-                    aria-label={
-                      showAllOitivas
-                        ? 'Desativar visualização de todas as oitivas'
-                        : 'Ativar visualização de todas as oitivas'
-                    }
+                    icon={showAllOitivas ? <Users className="w-3.5 h-3.5" /> : <User className="w-3.5 h-3.5" />}
+                    accent={showAllOitivas ? 'green' : 'purple'}
+                    statusLabel={showAllOitivas ? 'Todas' : 'Minhas'}
                   >
-                    {showAllOitivas ? (
-                      <Users className={`w-4 h-4 shrink-0 ${isDark ? 'text-emerald-300' : 'text-white'}`} />
-                    ) : (
-                      <User className={`w-4 h-4 shrink-0 ${isDark ? 'text-purple-300' : 'text-purple-700'}`} />
-                    )}
-                    <span className="text-[11px] font-bold hidden lg:inline whitespace-nowrap leading-none">
-                      {showAllOitivas ? 'Todas as Oitivas' : 'Minhas Oitivas'}
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className={`inline-flex items-center w-8 h-[18px] rounded-full shrink-0 transition-colors duration-200 ${
+                    <button
+                      id="all-oitivas-toggle-btn"
+                      type="button"
+                      role="switch"
+                      aria-checked={showAllOitivas}
+                      onClick={() => {
+                        hapticToggle();
+                        onToggleShowAllOitivas();
+                      }}
+                      className={`inline-flex items-center justify-center gap-2 h-9 px-3 rounded-xl border-2 transition-all cursor-pointer shadow-sm text-xs font-bold leading-none select-none active:scale-95 ${
                         showAllOitivas
                           ? isDark
-                            ? 'bg-emerald-500 ring-1 ring-inset ring-emerald-300/70'
-                            : 'bg-emerald-800/70 ring-1 ring-inset ring-emerald-200/50'
+                            ? 'border-emerald-400 bg-emerald-950/95 text-emerald-100 hover:bg-emerald-900 shadow-emerald-950/70'
+                            : 'border-emerald-700 bg-emerald-600 text-white hover:bg-emerald-700 shadow-emerald-200'
                           : isDark
-                            ? 'bg-purple-950 ring-1 ring-inset ring-purple-600/70'
-                            : 'bg-slate-300 ring-1 ring-inset ring-slate-400/50'
+                            ? 'border-purple-700/60 bg-[#16102a] text-purple-200 hover:text-white hover:border-purple-400'
+                            : 'border-slate-300 bg-slate-100 text-slate-800 hover:bg-slate-200 hover:border-slate-400'
                       }`}
+                      aria-label={
+                        showAllOitivas
+                          ? 'Desativar visualização de todas as oitivas'
+                          : 'Ativar visualização de todas as oitivas'
+                      }
                     >
+                      {showAllOitivas ? (
+                        <Users className={`w-4 h-4 shrink-0 ${isDark ? 'text-emerald-300' : 'text-white'}`} />
+                      ) : (
+                        <User className={`w-4 h-4 shrink-0 ${isDark ? 'text-purple-300' : 'text-purple-700'}`} />
+                      )}
+                      <span className="text-[11px] font-bold hidden lg:inline whitespace-nowrap leading-none">
+                        {showAllOitivas ? 'Todas as Oitivas' : 'Minhas Oitivas'}
+                      </span>
                       <span
-                        className={`block w-3.5 h-3.5 ml-[2px] rounded-full shadow-sm transition-transform duration-200 ${
+                        aria-hidden="true"
+                        className={`inline-flex items-center w-8 h-[18px] rounded-full shrink-0 transition-colors duration-200 ${
                           showAllOitivas
-                            ? 'translate-x-[14px] bg-white'
+                            ? isDark
+                              ? 'bg-emerald-500 ring-1 ring-inset ring-emerald-300/70'
+                              : 'bg-emerald-800/70 ring-1 ring-inset ring-emerald-200/50'
                             : isDark
-                              ? 'translate-x-0 bg-purple-300'
-                              : 'translate-x-0 bg-white'
+                              ? 'bg-purple-950 ring-1 ring-inset ring-purple-600/70'
+                              : 'bg-slate-300 ring-1 ring-inset ring-slate-400/50'
                         }`}
-                      />
-                    </span>
-                  </button>
+                      >
+                        <span
+                          className={`block w-3.5 h-3.5 ml-[2px] rounded-full shadow-sm transition-transform duration-200 ${
+                            showAllOitivas
+                              ? 'translate-x-[14px] bg-white'
+                              : isDark
+                                ? 'translate-x-0 bg-purple-300'
+                                : 'translate-x-0 bg-white'
+                          }`}
+                        />
+                      </span>
+                    </button>
+                  </ActionTooltip>
                 )}
 
-                {/* Theme Toggle Button (Light / Dark) */}
-                <button
-                  id="theme-toggle-btn"
-                  type="button"
-                  onClick={() => {
-                    hapticToggle();
-                    toggleTheme();
-                  }}
-                  className={`inline-flex items-center justify-center gap-1.5 h-9 px-2.5 rounded-xl border-2 transition-all cursor-pointer shadow-sm text-xs font-bold leading-none active:scale-95 ${
-                    isDark 
-                      ? 'border-purple-700/60 bg-[#16102a] text-purple-200 hover:text-white hover:border-purple-400' 
-                      : 'border-slate-300 bg-slate-100 text-slate-800 hover:bg-slate-200 hover:border-slate-400'
-                  }`}
-                  title={isDark ? "Mudar para Modo Claro" : "Mudar para Modo Escuro"}
-                  aria-label={isDark ? "Alternar para Modo Claro" : "Alternar para Modo Escuro"}
+                {/* Theme Toggle Button (Light / Dark) — Icon-only */}
+                <ActionTooltip
+                  title={isDark ? 'Alternar para Modo Claro' : 'Alternar para Modo Escuro'}
+                  description={
+                    isDark
+                      ? 'Muda toda a interface para o tema claro de alta legibilidade diurna.'
+                      : 'Muda toda a interface para o tema escuro confortável para ambientes internos.'
+                  }
+                  icon={isDark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+                  accent={isDark ? 'gold' : 'indigo'}
+                  statusLabel={isDark ? 'Escuro' : 'Claro'}
                 >
-                  {isDark ? (
-                    <>
-                      <Sun className="w-4 h-4 text-amber-400" />
-                      <span className="text-[11px] font-bold text-amber-300 hidden lg:inline leading-none">Modo Claro</span>
-                    </>
-                  ) : (
-                    <>
-                      <Moon className="w-4 h-4 text-indigo-500" />
-                      <span className="text-[11px] font-bold text-indigo-700 hidden lg:inline leading-none">Modo Escuro</span>
-                    </>
-                  )}
-                </button>
+                  <button
+                    id="theme-toggle-btn"
+                    type="button"
+                    onClick={() => {
+                      hapticToggle();
+                      toggleTheme();
+                    }}
+                    className={`mandado-toolbar-btn w-9 h-9 ${isDark ? 'mandado-btn-gold' : 'mandado-btn-indigo'}`}
+                    aria-label={isDark ? 'Alternar para Modo Claro' : 'Alternar para Modo Escuro'}
+                  >
+                    {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+                  </button>
+                </ActionTooltip>
 
                 {user ? (
                   <div className="flex items-center gap-2">
-                    <button
-                      id="btn-open-my-profile"
-                      onClick={onOpenProfileModal}
-                      className={`flex items-center gap-2 p-1.5 rounded-xl border-2 transition-all text-left group cursor-pointer shadow-sm ${
-                        isDark 
-                          ? 'hover:bg-[#1f1638] border-purple-700/60 hover:border-purple-400' 
-                          : 'hover:bg-slate-100 border-slate-300 bg-white shadow-sm'
-                      }`}
-                      title="Gerenciar Perfil e Segurança"
+                    <ActionTooltip
+                      title="Gerenciar Perfil & Segurança"
+                      description="Abre seus dados funcionais, iniciais dos PDFs, alteração de senha e painel administrativo (para administradores)."
+                      icon={<User className="w-3.5 h-3.5" />}
+                      accent="purple"
+                      statusLabel={(user.role === 'admin' || user.isAdmin) ? 'Admin' : (isViewer || user.role === 'viewer') ? 'Visualizador' : 'Servidor'}
                     >
-                      {user.photoURL ? (
-                        <img 
-                          src={user.photoURL} 
-                          alt={user.displayName || 'Perfil'} 
-                          className="w-7 h-7 rounded-lg object-cover border border-purple-400"
-                        />
-                      ) : (
-                        <div 
-                          className={`w-7 h-7 rounded-lg border flex items-center justify-center font-bold text-xs transition-colors ${
-                            isDark 
-                              ? 'bg-purple-950 border-purple-400 text-purple-200 group-hover:bg-purple-900' 
-                              : 'bg-purple-100 border-purple-400 text-purple-950 group-hover:bg-purple-200'
-                          }`}
-                        >
-                          {user.displayName ? user.displayName.substring(0, 2).toUpperCase() : 'OP'}
-                        </div>
-                      )}
-                      <div className="text-left">
-                        <div className="flex items-center gap-1">
-                          <p className={`text-xs font-bold leading-none max-w-[120px] truncate transition-colors ${
-                            isDark ? 'text-white group-hover:text-purple-300' : 'text-slate-900 group-hover:text-purple-700'
+                      <button
+                        id="btn-open-my-profile"
+                        onClick={onOpenProfileModal}
+                        className={`flex items-center gap-2 p-1.5 rounded-xl border-2 transition-all text-left group cursor-pointer shadow-sm ${
+                          isDark 
+                            ? 'hover:bg-[#1f1638] border-purple-700/60 hover:border-purple-400' 
+                            : 'hover:bg-slate-100 border-slate-300 bg-white shadow-sm'
+                        }`}
+                      >
+                        {user.photoURL ? (
+                          <img 
+                            src={user.photoURL} 
+                            alt={user.displayName || 'Perfil'} 
+                            className="w-7 h-7 rounded-lg object-cover border border-purple-400"
+                          />
+                        ) : (
+                          <div 
+                            className={`w-7 h-7 rounded-lg border flex items-center justify-center font-bold text-xs transition-colors ${
+                              isDark 
+                                ? 'bg-purple-950 border-purple-400 text-purple-200 group-hover:bg-purple-900' 
+                                : 'bg-purple-100 border-purple-400 text-purple-950 group-hover:bg-purple-200'
+                            }`}
+                          >
+                            {user.displayName ? user.displayName.substring(0, 2).toUpperCase() : 'OP'}
+                          </div>
+                        )}
+                        <div className="text-left">
+                          <div className="flex items-center gap-1">
+                            <p className={`text-xs font-bold leading-none max-w-[120px] truncate transition-colors ${
+                              isDark ? 'text-white group-hover:text-purple-300' : 'text-slate-900 group-hover:text-purple-700'
+                            }`}>
+                              {user.displayName || 'Servidor'}
+                            </p>
+                            {(user.role === 'admin' || user.isAdmin) ? (
+                              <span className={`px-1 py-0.2 rounded text-[8px] font-black border ${
+                                isDark ? 'bg-amber-950 text-amber-200 border-amber-400' : 'bg-amber-100 text-amber-950 border-amber-400'
+                              }`}>
+                                ADMIN
+                              </span>
+                            ) : (isViewer || user.role === 'viewer') && (
+                              <span className={`px-1 py-0.2 rounded text-[8px] font-black border ${
+                                isDark ? 'bg-sky-950 text-sky-200 border-sky-400' : 'bg-sky-100 text-sky-950 border-sky-400'
+                              }`}>
+                                VISUALIZADOR
+                              </span>
+                            )}
+                          </div>
+                          <p className={`text-[10px] leading-none mt-0.5 truncate max-w-[120px] font-medium ${
+                            isDark ? 'text-purple-300' : 'text-slate-600'
                           }`}>
-                            {user.displayName || 'Servidor'}
+                            {user.cargo || 'Perfil'}
                           </p>
-                          {(user.role === 'admin' || user.isAdmin) ? (
-                            <span className={`px-1 py-0.2 rounded text-[8px] font-black border ${
-                              isDark ? 'bg-amber-950 text-amber-200 border-amber-400' : 'bg-amber-100 text-amber-950 border-amber-400'
-                            }`}>
-                              ADMIN
-                            </span>
-                          ) : (isViewer || user.role === 'viewer') && (
-                            <span className={`px-1 py-0.2 rounded text-[8px] font-black border ${
-                              isDark ? 'bg-sky-950 text-sky-200 border-sky-400' : 'bg-sky-100 text-sky-950 border-sky-400'
-                            }`}>
-                              VISUALIZADOR
-                            </span>
-                          )}
                         </div>
-                        <p className={`text-[10px] leading-none mt-0.5 truncate max-w-[120px] font-medium ${
-                          isDark ? 'text-purple-300' : 'text-slate-600'
-                        }`}>
-                          {user.cargo || 'Perfil'}
-                        </p>
-                      </div>
-                    </button>
+                      </button>
+                    </ActionTooltip>
 
-                    <button
-                      id="logout-btn"
-                      onClick={onLogout}
-                      className={`p-2 rounded-xl border-2 transition-all cursor-pointer shadow-sm ${
-                        isDark 
-                          ? 'text-zinc-300 hover:text-rose-200 hover:bg-rose-950 border-purple-900/60 hover:border-rose-500' 
-                          : 'text-slate-600 hover:text-rose-700 hover:bg-rose-50 border-slate-300 hover:border-rose-400'
-                      }`}
+                    <ActionTooltip
                       title="Sair da Conta"
+                      description="Encerra sua sessão atual no Cartório Digital com segurança."
+                      icon={<LogOut className="w-3.5 h-3.5" />}
+                      accent="red"
                     >
-                      <LogOut className="w-4 h-4" />
-                    </button>
+                      <button
+                        id="logout-btn"
+                        type="button"
+                        onClick={onLogout}
+                        aria-label="Sair da Conta"
+                        className="mandado-toolbar-btn mandado-btn-red w-9 h-9"
+                      >
+                        <LogOut className="w-4 h-4" />
+                      </button>
+                    </ActionTooltip>
                   </div>
                 ) : (
-                  <button
-                    id="login-btn"
-                    onClick={onOpenAuthModal}
-                    className="flex items-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white border-2 border-purple-400/80 rounded-xl text-xs font-black shadow-md shadow-purple-950/60 transition-all cursor-pointer"
+                  <ActionTooltip
+                    title="Entrar no Sistema"
+                    description="Acesse sua conta funcional ou crie um novo cadastro para gerenciar oitivas."
+                    icon={<LogIn className="w-3.5 h-3.5" />}
+                    accent="indigo"
                   >
-                    <User className="w-4 h-4" />
-                    <span>Entrar</span>
-                  </button>
+                    <button
+                      id="login-btn"
+                      type="button"
+                      onClick={onOpenAuthModal}
+                      aria-label="Entrar na Conta"
+                      className="mandado-toolbar-btn mandado-btn-indigo h-9 px-3 gap-1.5 text-xs"
+                    >
+                      <LogIn className="w-4 h-4" />
+                      <span>Entrar</span>
+                    </button>
+                  </ActionTooltip>
                 )}
               </div>
 
@@ -689,101 +695,133 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </button>
               </div>
 
-              {/* Col 2: Action Buttons Group */}
+              {/* Col 2: Action Buttons Group — Uniforme, Colorido & Apenas Ícones */}
               <div className="flex items-center gap-2">
-                {/* Google Workspace Button */}
+                {/* Google Workspace — Verde-água (Teal) */}
                 {!isViewer && (
-                  <button
-                    id="google-workspace-nav-btn"
-                    onClick={onOpenWorkspaceModal}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 border-2 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-sm ${
-                      isDark 
-                        ? 'bg-[#171228] hover:bg-purple-900/60 text-purple-200 hover:text-white border-purple-600/70 hover:border-purple-400' 
-                        : 'bg-white hover:bg-slate-100 text-slate-800 border-slate-300'
-                    }`}
-                    title="Google Workspace (Drive, Gmail, Agenda)"
+                  <ActionTooltip
+                    title="Google Workspace"
+                    description="Integra e sincroniza oitivas com Google Agenda, envia mandados pelo Gmail e salva pautas no Google Drive."
+                    icon={<Cloud className="w-3.5 h-3.5" />}
+                    accent="teal"
+                    statusLabel={hasWorkspaceToken ? 'Conectado' : 'Desconectado'}
                   >
-                    <span className={`w-2 h-2 rounded-full ${hasWorkspaceToken ? 'bg-emerald-500' : 'bg-amber-500'}`}></span>
-                    <span>Workspace</span>
-                  </button>
+                    <button
+                      id="google-workspace-nav-btn"
+                      type="button"
+                      onClick={onOpenWorkspaceModal}
+                      aria-label="Google Workspace (Drive, Gmail, Agenda)"
+                      className="mandado-toolbar-btn mandado-btn-teal w-9 h-9"
+                    >
+                      <Cloud className="w-4 h-4" />
+                      <span
+                        className={`absolute -top-1 -right-1 w-3 h-3 rounded-full border-2 border-white shadow-sm ${
+                          hasWorkspaceToken ? 'bg-emerald-400' : 'bg-amber-400'
+                        }`}
+                      />
+                    </button>
+                  </ActionTooltip>
                 )}
 
-                {/* Delegados & Oficiais Button */}
+                {/* Delegados & Oficiais (DPC / OIP) — Dourado */}
                 {onOpenDelegadosModal && (
-                  <button
-                    id="delegados-nav-btn"
-                    onClick={onOpenDelegadosModal}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 border-2 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-sm ${
-                      isDark 
-                        ? 'bg-[#171228] hover:bg-purple-900/60 text-purple-200 hover:text-white border-purple-600/70 hover:border-purple-400' 
-                        : 'bg-white hover:bg-slate-100 text-slate-800 border-slate-300'
-                    }`}
-                    title="Catálogo de Autoridades & Oficiais Policiais (DPC / OIP)"
+                  <ActionTooltip
+                    title="Autoridades & Oficiais (DPC / OIP)"
+                    description="Gerencia o catálogo de Delegados(as) signatários e Oficiais Investigadores de Polícia (OIP)."
+                    icon={<Shield className="w-3.5 h-3.5" />}
+                    accent="gold"
                   >
-                    <Shield className={`w-3.5 h-3.5 ${isDark ? 'text-purple-300' : 'text-purple-600'}`} />
-                    <span>DPC / OIP</span>
-                  </button>
+                    <button
+                      id="delegados-nav-btn"
+                      type="button"
+                      onClick={onOpenDelegadosModal}
+                      aria-label="Catálogo de Autoridades e Oficiais Policiais"
+                      className="mandado-toolbar-btn mandado-btn-gold w-9 h-9"
+                    >
+                      <Shield className="w-4 h-4" />
+                    </button>
+                  </ActionTooltip>
                 )}
 
-                {/* Admin Feriados Button */}
+                {/* Admin Feriados — Rosa-rubi */}
                 {isAdmin && !isViewer && onOpenHolidaysModal && (
-                  <button
-                    id="admin-holidays-nav-btn"
-                    onClick={onOpenHolidaysModal}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 border-2 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-sm ${
-                      isDark 
-                        ? 'bg-[#2a0c16] hover:bg-[#3d1220] text-red-300 hover:text-white border-red-500/80 hover:border-red-400' 
-                        : 'bg-rose-50 hover:bg-rose-100 text-rose-950 border-rose-300'
-                    }`}
-                    title="Gerenciar Feriados e Fins de Semana (Admin)"
+                  <ActionTooltip
+                    title="Feriados & Fins de Semana"
+                    description="Cadastra, edita e destaca feriados municipais, estaduais e nacionais no calendário da equipe."
+                    icon={<Sparkles className="w-3.5 h-3.5" />}
+                    accent="rose"
+                    statusLabel="Admin"
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-red-500" />
-                    <span>Feriados</span>
-                  </button>
+                    <button
+                      id="admin-holidays-nav-btn"
+                      type="button"
+                      onClick={onOpenHolidaysModal}
+                      aria-label="Gerenciar Feriados e Fins de Semana"
+                      className="mandado-toolbar-btn mandado-btn-rose w-9 h-9"
+                    >
+                      <Sparkles className="w-4 h-4" />
+                    </button>
+                  </ActionTooltip>
                 )}
 
-                {/* Print Pauta Button */}
-                <button
-                  id="print-pauta-btn"
-                  onClick={onOpenPrintModal}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 border-2 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-sm ${
-                    isDark 
-                      ? 'bg-[#171228] hover:bg-[#251e3d] text-zinc-100 hover:text-white border-purple-600/70 hover:border-purple-400' 
-                      : 'bg-white hover:bg-slate-100 text-slate-800 border-slate-300'
-                  }`}
-                  title="Imprimir Pauta Oficial de Oitivas"
+                <div className={`w-px h-6 mx-0.5 ${isDark ? 'bg-purple-500/30' : 'bg-slate-300'}`} />
+
+                {/* Imprimir Pauta Oficial — Azul */}
+                <ActionTooltip
+                  title="Pauta do Dia / Impressão"
+                  description="Abre a pauta oficial de oitivas para visualização, envio por Workspace ou impressão em folha A4."
+                  icon={<Printer className="w-3.5 h-3.5" />}
+                  accent="blue"
                 >
-                  <Printer className={`w-3.5 h-3.5 ${isDark ? 'text-purple-300' : 'text-slate-600'}`} />
-                  <span>Pauta do Dia</span>
-                </button>
-
-                {/* Exportar Backup Button */}
-                {!isViewer && onExportBackup && (
                   <button
-                    id="export-backup-nav-btn"
-                    onClick={onExportBackup}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 border-2 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-sm ${
-                      isDark 
-                        ? 'bg-[#121a36] hover:bg-[#1a2754] text-blue-200 hover:text-white border-blue-500/70 hover:border-blue-400' 
-                        : 'bg-blue-50 hover:bg-blue-100 text-blue-950 border-blue-300'
-                    }`}
-                    title="Exportar Backup das Oitivas (Download JSON)"
+                    id="print-pauta-btn"
+                    type="button"
+                    onClick={onOpenPrintModal}
+                    aria-label="Imprimir Pauta Oficial de Oitivas"
+                    className="mandado-toolbar-btn mandado-btn-blue w-9 h-9"
                   >
-                    <Download className={`w-3.5 h-3.5 ${isDark ? 'text-blue-300' : 'text-blue-700'}`} />
-                    <span>Backup</span>
+                    <Printer className="w-4 h-4" />
                   </button>
+                </ActionTooltip>
+
+                {/* Exportar Backup — Roxo */}
+                {!isViewer && onExportBackup && (
+                  <ActionTooltip
+                    title="Exportar Backup (JSON)"
+                    description="Faz o download imediato de uma cópia de segurança com todas as oitivas registradas."
+                    icon={<Download className="w-3.5 h-3.5" />}
+                    accent="purple"
+                  >
+                    <button
+                      id="export-backup-nav-btn"
+                      type="button"
+                      onClick={onExportBackup}
+                      aria-label="Exportar Backup das Oitivas"
+                      className="mandado-toolbar-btn mandado-btn-purple w-9 h-9"
+                    >
+                      <Download className="w-4 h-4" />
+                    </button>
+                  </ActionTooltip>
                 )}
 
-                {/* Nova Oitiva Button */}
+                {/* Nova Oitiva — Verde */}
                 {!isViewer && (
-                  <button
-                    id="header-new-oitiva-btn"
-                    onClick={onOpenNewModal}
-                    className="flex items-center gap-1.5 px-4 py-1.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-xl text-xs font-black shadow-md shadow-purple-950/80 border-2 border-purple-300/80 transition-all cursor-pointer"
+                  <ActionTooltip
+                    title="Nova Oitiva"
+                    description="Abre o formulário unificado para cadastrar e agendar uma nova oitiva no calendário."
+                    icon={<Plus className="w-3.5 h-3.5" />}
+                    accent="green"
                   >
-                    <Plus className="w-4 h-4" />
-                    <span>Nova Oitiva</span>
-                  </button>
+                    <button
+                      id="header-new-oitiva-btn"
+                      type="button"
+                      onClick={onOpenNewModal}
+                      aria-label="Agendar Nova Oitiva"
+                      className="mandado-toolbar-btn mandado-btn-green w-9 h-9"
+                    >
+                      <Plus className="w-4 h-4" />
+                    </button>
+                  </ActionTooltip>
                 )}
               </div>
 
@@ -917,15 +955,10 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 type="button"
                 onClick={() => setIsMobileDrawerOpen(false)}
-                className={`p-2 rounded-xl border-2 active:scale-95 transition-all shadow-sm ${
-                  isDark 
-                    ? 'text-purple-200 hover:text-white bg-purple-950/80 border-purple-700/80' 
-                    : 'text-slate-700 hover:text-slate-950 bg-white border-slate-300'
-                }`}
-                title="Fechar Menu"
+                className="mandado-toolbar-btn mandado-btn-red w-9 h-9"
                 aria-label="Fechar Menu"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 

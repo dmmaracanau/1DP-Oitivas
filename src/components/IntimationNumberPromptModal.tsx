@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, FileText, Check, ArrowRight, Hash, Calendar } from 'lucide-react';
 import { formatIntimationNumberDisplay } from '../utils/formatters';
+import { ActionTooltip } from './ActionTooltip';
 
 interface IntimationNumberPromptModalProps {
   isOpen: boolean;
@@ -76,13 +77,20 @@ export const IntimationNumberPromptModal: React.FC<IntimationNumberPromptModalPr
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 text-zinc-400 hover:text-white rounded-xl hover:bg-purple-950/60 transition-colors"
+          <ActionTooltip
+            title="Fechar"
+            description="Cancelar definição do número da intimação."
+            accent="red"
           >
-            <X className="w-5 h-5" />
-          </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Fechar"
+              className="mandado-toolbar-btn mandado-btn-red w-9 h-9 shrink-0"
+            >
+              <X className="w-4 h-4 stroke-[2.5]" />
+            </button>
+          </ActionTooltip>
         </div>
 
         {/* Modal Form */}

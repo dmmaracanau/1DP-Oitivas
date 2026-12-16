@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { authService } from '../services/authService';
 import { UserProfile } from '../types/oitiva';
+import { ActionTooltip } from './ActionTooltip';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -123,13 +124,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-2 text-zinc-300 hover:text-white hover:bg-purple-950/60 rounded-xl transition-colors cursor-pointer border border-purple-900/40"
+          <ActionTooltip
+            title="Fechar Acesso"
+            description="Fechar janela de login e cadastro."
+            accent="red"
           >
-            <X className="w-5 h-5" />
-          </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Fechar Acesso"
+              className="mandado-toolbar-btn mandado-btn-red w-10 h-10 shrink-0"
+            >
+              <X className="w-5 h-5 stroke-[2.5]" />
+            </button>
+          </ActionTooltip>
         </div>
 
         {/* Sync Info Banner */}

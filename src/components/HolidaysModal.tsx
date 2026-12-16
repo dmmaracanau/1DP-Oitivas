@@ -20,6 +20,7 @@ import { specialDateService, isUserAdmin, DEFAULT_FERIADOS_MARACANAU } from '../
 import { formatDateBR } from '../utils/formatters';
 import { useTheme } from '../context/ThemeContext';
 import { ConfirmModal } from './ConfirmModal';
+import { ActionTooltip } from './ActionTooltip';
 
 interface HolidaysModalProps {
   isOpen: boolean;
@@ -282,17 +283,20 @@ export const HolidaysModal: React.FC<HolidaysModalProps> = ({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={onClose}
-              className={`p-2 rounded-xl border transition-colors cursor-pointer ${
-                isDark 
-                  ? 'text-zinc-300 hover:text-white hover:bg-purple-950/80 border-purple-800/50' 
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200 border-slate-300'
-              }`}
+            <ActionTooltip
+              title="Fechar Feriados"
+              description="Fechar janela de gestão de feriados e datas especiais."
+              accent="red"
             >
-              <X className="w-5 h-5" />
-            </button>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Fechar Feriados"
+                className="mandado-toolbar-btn mandado-btn-red w-10 h-10 shrink-0"
+              >
+                <X className="w-5 h-5 stroke-[2.5]" />
+              </button>
+            </ActionTooltip>
           </div>
 
           {/* Content Body */}
@@ -631,17 +635,20 @@ export const HolidaysModal: React.FC<HolidaysModalProps> = ({
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setIsEditModalOpen(false)}
-                className={`p-1.5 rounded-xl border transition-colors cursor-pointer ${
-                  isDark 
-                    ? 'text-zinc-300 hover:text-white hover:bg-purple-950/60 border-purple-900/40' 
-                    : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100 border-slate-200'
-                }`}
+              <ActionTooltip
+                title="Fechar Formulário"
+                description="Cancelar edição ou cadastro de feriado."
+                accent="red"
               >
-                <X className="w-5 h-5" />
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setIsEditModalOpen(false)}
+                  aria-label="Fechar Formulário"
+                  className="mandado-toolbar-btn mandado-btn-red w-9 h-9 shrink-0"
+                >
+                  <X className="w-4 h-4 stroke-[2.5]" />
+                </button>
+              </ActionTooltip>
             </div>
 
             {/* Modal Form */}

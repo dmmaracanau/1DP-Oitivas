@@ -35,6 +35,7 @@ import {
 } from '../utils/pdfGenerator';
 import { OfficialCeHeader } from './OfficialCeHeader';
 import { useTheme } from '../context/ThemeContext';
+import { ActionTooltip } from './ActionTooltip';
 
 interface TermoNaoComparecimentoModalProps {
   isOpen: boolean;
@@ -470,17 +471,60 @@ ${data.dpcMatricula ? `Mat. ${data.dpcMatricula}` : ''}                     ${da
             </div>
           </div>
 
-          <button
-            id="btn-close-termo-modal"
-            type="button"
-            onClick={onClose}
-            className={`p-2 rounded-xl transition-colors border cursor-pointer ${
-              isDark ? 'text-zinc-400 hover:text-white hover:bg-purple-950/60 border-purple-900/40' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200 border-slate-300'
-            }`}
-            title="Fechar Janela"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <ActionTooltip
+              title="Copiar Texto da Certidão"
+              description="Copia o texto completo do Termo de Não Comparecimento para colar no sistema de inquéritos."
+              icon={copiedSuccess ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+              accent="gray"
+              statusLabel={copiedSuccess ? 'Copiado!' : undefined}
+            >
+              <button
+                type="button"
+                onClick={handleCopyText}
+                aria-label="Copiar texto do termo"
+                className="mandado-toolbar-btn mandado-btn-gray w-10 h-10"
+              >
+                {copiedSuccess ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+              </button>
+            </ActionTooltip>
+
+            <ActionTooltip
+              title="Baixar Termo em PDF"
+              description="Gera e baixa o documento PDF oficial do Termo de Não Comparecimento sem alterar o status atual."
+              icon={<Download className="w-3.5 h-3.5" />}
+              accent="purple"
+            >
+              <button
+                type="button"
+                disabled={isGenerating || isMarkingAbsent}
+                onClick={handleDownloadPdf}
+                aria-label="Baixar Termo em PDF"
+                className="mandado-toolbar-btn mandado-btn-purple w-10 h-10 disabled:opacity-50"
+              >
+                <Download className="w-4 h-4" />
+              </button>
+            </ActionTooltip>
+
+            <div className={`w-px h-7 mx-0.5 ${isDark ? 'bg-purple-500/30' : 'bg-slate-300'}`} />
+
+            <ActionTooltip
+              title="Fechar Janela"
+              description="Fecha a janela do Termo de Não Comparecimento."
+              icon={<X className="w-3.5 h-3.5" />}
+              accent="red"
+            >
+              <button
+                id="btn-close-termo-modal"
+                type="button"
+                onClick={onClose}
+                aria-label="Fechar janela"
+                className="mandado-toolbar-btn mandado-btn-red w-10 h-10"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </ActionTooltip>
+          </div>
         </div>
 
         {/* Content Body: Responsive 2-column workspace for 95vw */}

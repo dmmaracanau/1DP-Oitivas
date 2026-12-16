@@ -21,6 +21,7 @@ import {
 import { UserProfile, DuplicateUserGroup, MergeUsersResult } from '../types/oitiva';
 import { authService } from '../services/authService';
 import { ConfirmModal } from './ConfirmModal';
+import { ActionTooltip } from './ActionTooltip';
 
 interface UnifyDuplicatesModalProps {
   isOpen: boolean;
@@ -188,13 +189,20 @@ export const UnifyDuplicatesModal: React.FC<UnifyDuplicatesModalProps> = ({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-2 text-zinc-300 hover:text-white rounded-xl transition-colors hover:bg-purple-950/60 border border-purple-900/40 cursor-pointer"
+          <ActionTooltip
+            title="Fechar Unificação"
+            description="Fechar janela de unificação de contas duplicadas."
+            accent="red"
           >
-            <X className="w-5 h-5" />
-          </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Fechar Unificação"
+              className="mandado-toolbar-btn mandado-btn-red w-10 h-10 shrink-0"
+            >
+              <X className="w-5 h-5 stroke-[2.5]" />
+            </button>
+          </ActionTooltip>
         </div>
 
         {/* Groups selector tabs if multiple */}

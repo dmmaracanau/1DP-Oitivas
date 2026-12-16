@@ -9,7 +9,7 @@ import {
   isToday 
 } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { ChevronLeft, ChevronRight, Clock, Plus, Video, Calendar as CalendarIcon, Sparkles, FileText, MessageCircle, User, Lock } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Clock, Plus, Video, Calendar as CalendarIcon, Sparkles, FileText, MessageCircle, User, Lock, CalendarCheck } from 'lucide-react';
 import { Oitiva, HearingStatus, CalendarSpecialDate } from '../types/oitiva';
 import { getFirstName, getCreatorFullName } from '../utils/formatters';
 import { specialDateService } from '../services/specialDateService';
@@ -20,6 +20,7 @@ import { useSwipeGesture } from '../utils/useSwipeGesture';
 import { hapticSelection, hapticSwipe, hapticStatusChange, hapticToggle } from '../utils/haptics';
 import { useTheme } from '../context/ThemeContext';
 import { MonthYearPicker } from './MonthYearPicker';
+import { ActionTooltip } from './ActionTooltip';
 import { setGlobalTooltipDragActive } from '../utils/tooltipDragGuard';
 
 const cycleHearingStatus = (current: HearingStatus): HearingStatus => {
@@ -152,53 +153,73 @@ export const CalendarWeekView: React.FC<CalendarWeekViewProps> = ({
 
           <div className="flex items-center gap-2 flex-wrap">
             {isAdmin && (
-              <button
-                type="button"
-                onClick={() => onOpenHolidaysModal && onOpenHolidaysModal()}
-                className={`hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black border-2 transition-all cursor-pointer shadow-sm ${
-                  isDark 
-                    ? 'bg-[#2b0c16] hover:bg-[#3d1220] text-red-300 hover:text-white border-red-500/70 hover:border-red-400' 
-                    : 'bg-rose-50 hover:bg-rose-100 text-rose-950 border-rose-300 hover:border-rose-400'
-                }`}
-                title="Gerenciar Feriados e Fins de Semana"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-red-400" />
-                <span>Feriados & Fins de Semana</span>
-              </button>
+              <div className="hidden sm:inline-flex">
+                <ActionTooltip
+                  title="Feriados & Fins de Semana"
+                  description="Cadastra, edita e destaca feriados e datas especiais no calendário."
+                  icon={<Sparkles className="w-3.5 h-3.5" />}
+                  accent="rose"
+                  statusLabel="Admin"
+                >
+                  <button
+                    type="button"
+                    onClick={() => onOpenHolidaysModal && onOpenHolidaysModal()}
+                    aria-label="Gerenciar Feriados e Fins de Semana"
+                    className="mandado-toolbar-btn mandado-btn-rose w-10 h-10"
+                  >
+                    <Sparkles className="w-4 h-4" />
+                  </button>
+                </ActionTooltip>
+              </div>
             )}
 
-            <button
-              onClick={prevWeek}
-              className={`p-2 rounded-xl border-2 transition-all cursor-pointer shadow-sm ${
-                isDark 
-                  ? 'bg-[#1d1633] hover:bg-[#2a204a] text-zinc-200 hover:text-white border-purple-700/60 hover:border-purple-400' 
-                  : 'bg-white hover:bg-slate-100 text-slate-800 border-slate-300 hover:border-purple-300'
-              }`}
-              title="Semana anterior"
+            <ActionTooltip
+              title="Semana Anterior"
+              description="Navega para a semana anterior na pauta semanal."
+              icon={<ChevronLeft className="w-3.5 h-3.5" />}
+              accent="gray"
             >
-              <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5" />
-            </button>
-            <button
-              onClick={() => onDateChange(new Date())}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold border-2 transition-all cursor-pointer shadow-sm ${
-                isDark 
-                  ? 'bg-[#1d1633] hover:bg-[#2a204a] text-white border-purple-700/60 hover:border-purple-400' 
-                  : 'bg-purple-100 hover:bg-purple-200 text-purple-950 border-purple-300 hover:border-purple-400 font-black'
-              }`}
+              <button
+                type="button"
+                onClick={prevWeek}
+                aria-label="Semana anterior"
+                className="mandado-toolbar-btn mandado-btn-gray w-10 h-10"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+            </ActionTooltip>
+
+            <ActionTooltip
+              title="Semana Atual (Hoje)"
+              description="Retorna rapidamente para a semana corrente no calendário."
+              icon={<CalendarCheck className="w-3.5 h-3.5" />}
+              accent="purple"
             >
-              Hoje
-            </button>
-            <button
-              onClick={nextWeek}
-              className={`p-2 rounded-xl border-2 transition-all cursor-pointer shadow-sm ${
-                isDark 
-                  ? 'bg-[#1d1633] hover:bg-[#2a204a] text-zinc-200 hover:text-white border-purple-700/60 hover:border-purple-400' 
-                  : 'bg-white hover:bg-slate-100 text-slate-800 border-slate-300 hover:border-purple-300'
-              }`}
-              title="Próxima semana"
+              <button
+                type="button"
+                onClick={() => onDateChange(new Date())}
+                aria-label="Ir para a semana atual (Hoje)"
+                className="mandado-toolbar-btn mandado-btn-purple w-10 h-10"
+              >
+                <CalendarCheck className="w-4 h-4" />
+              </button>
+            </ActionTooltip>
+
+            <ActionTooltip
+              title="Próxima Semana"
+              description="Avança para a próxima semana na pauta semanal."
+              icon={<ChevronRight className="w-3.5 h-3.5" />}
+              accent="gray"
             >
-              <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5" />
-            </button>
+              <button
+                type="button"
+                onClick={nextWeek}
+                aria-label="Próxima semana"
+                className="mandado-toolbar-btn mandado-btn-gray w-10 h-10"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </ActionTooltip>
           </div>
         </div>
 

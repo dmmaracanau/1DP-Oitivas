@@ -1221,6 +1221,317 @@ html.light input[type="time"]::-webkit-calendar-picker-indicator:hover {
   --tw-ring-color: transparent !important;
 }
 
+/* ============================================================================
+   13. BARRA DE FERRAMENTAS DO MANDADO DE INTIMAÇÃO (CORES SEMÂNTICAS EM AMBOS OS TEMAS)
+   ============================================================================ */
 
+.mandado-toolbar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.75rem;
+  border-width: 2px;
+  border-style: solid;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease, border-color 0.14s ease;
+  position: relative;
+}
 
+.mandado-toolbar-btn:hover {
+  transform: translateY(-1px);
+}
 
+.mandado-toolbar-btn:active {
+  transform: translateY(0);
+}
+
+/* Roxo - Nº da Intimação (único com texto) & Download PDF */
+.mandado-btn-purple,
+.light .mandado-btn-purple {
+  background: #7c3aed !important;
+  background-image: none !important;
+  border-color: #c4b5fd !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(124, 58, 237, 0.35) !important;
+}
+
+.mandado-btn-purple *,
+.light .mandado-btn-purple * {
+  color: #ffffff !important;
+}
+
+.mandado-btn-purple:hover,
+.light .mandado-btn-purple:hover {
+  background: #6d28d9 !important;
+  border-color: #ddd6fe !important;
+  box-shadow: 0 6px 16px rgba(124, 58, 237, 0.45) !important;
+}
+
+.light .mandado-btn-purple {
+  border-color: #5b21b6 !important;
+}
+
+/* Dourado - Trocar Delegado */
+.mandado-btn-gold,
+.light .mandado-btn-gold {
+  background: #eab308 !important;
+  background-image: none !important;
+  border-color: #fef08a !important;
+  color: #1c1000 !important;
+  box-shadow: 0 4px 12px rgba(234, 179, 8, 0.3) !important;
+}
+
+.mandado-btn-gold *,
+.light .mandado-btn-gold * {
+  color: #1c1000 !important;
+}
+
+.mandado-btn-gold:hover,
+.light .mandado-btn-gold:hover {
+  background: #facc15 !important;
+  border-color: #fef9c3 !important;
+  box-shadow: 0 6px 16px rgba(234, 179, 8, 0.42) !important;
+}
+
+.light .mandado-btn-gold {
+  border-color: #a16207 !important;
+}
+
+/* Branco - Editar Dados */
+.mandado-btn-white,
+.light .mandado-btn-white {
+  background: #ffffff !important;
+  background-image: none !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.22) !important;
+}
+
+.mandado-btn-white *,
+.light .mandado-btn-white * {
+  color: #0f172a !important;
+}
+
+.mandado-btn-white:hover,
+.light .mandado-btn-white:hover {
+  background: #f1f5f9 !important;
+  border-color: #94a3b8 !important;
+}
+
+.light .mandado-btn-white {
+  border-color: #64748b !important;
+}
+
+.mandado-btn-white.mandado-btn-white-active,
+.light .mandado-btn-white.mandado-btn-white-active {
+  border-color: #7c3aed !important;
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.45), 0 4px 12px rgba(124, 58, 237, 0.25) !important;
+}
+
+/* Laranja - Adicionar Informações */
+.mandado-btn-orange,
+.light .mandado-btn-orange {
+  background: #ea580c !important;
+  background-image: none !important;
+  border-color: #fdba74 !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.35) !important;
+}
+
+.mandado-btn-orange *,
+.light .mandado-btn-orange * {
+  color: #ffffff !important;
+}
+
+.mandado-btn-orange:hover,
+.light .mandado-btn-orange:hover {
+  background: #f97316 !important;
+  border-color: #fed7aa !important;
+  box-shadow: 0 6px 16px rgba(234, 88, 12, 0.45) !important;
+}
+
+.light .mandado-btn-orange {
+  border-color: #9a3412 !important;
+}
+
+/* Cinza - Copiar Texto */
+.mandado-btn-gray,
+.light .mandado-btn-gray {
+  background: #52525b !important;
+  background-image: none !important;
+  border-color: #a1a1aa !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(63, 63, 70, 0.3) !important;
+}
+
+.mandado-btn-gray *,
+.light .mandado-btn-gray * {
+  color: #ffffff !important;
+}
+
+.mandado-btn-gray:hover,
+.light .mandado-btn-gray:hover {
+  background: #71717a !important;
+  border-color: #d4d4d8 !important;
+}
+
+.light .mandado-btn-gray {
+  border-color: #27272a !important;
+}
+
+/* Verde - WhatsApp */
+.mandado-btn-green,
+.light .mandado-btn-green {
+  background: #16a34a !important;
+  background-image: none !important;
+  border-color: #86efac !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(22, 163, 74, 0.35) !important;
+}
+
+.mandado-btn-green *,
+.light .mandado-btn-green * {
+  color: #ffffff !important;
+}
+
+.mandado-btn-green:hover,
+.light .mandado-btn-green:hover {
+  background: #22c55e !important;
+  border-color: #bbf7d0 !important;
+  box-shadow: 0 6px 16px rgba(22, 163, 74, 0.45) !important;
+}
+
+.light .mandado-btn-green {
+  border-color: #166534 !important;
+}
+
+/* Azul - Imprimir direto pelo navegador */
+.mandado-btn-blue,
+.light .mandado-btn-blue {
+  background: #2563eb !important;
+  background-image: none !important;
+  border-color: #93c5fd !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35) !important;
+}
+
+.mandado-btn-blue *,
+.light .mandado-btn-blue * {
+  color: #ffffff !important;
+}
+
+.mandado-btn-blue:hover,
+.light .mandado-btn-blue:hover {
+  background: #3b82f6 !important;
+  border-color: #bfdbfe !important;
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.45) !important;
+}
+
+.light .mandado-btn-blue {
+  border-color: #1e40af !important;
+}
+
+/* Vermelho - Fechar (X) / Sair */
+.mandado-btn-red,
+.light .mandado-btn-red {
+  background: #dc2626 !important;
+  background-image: none !important;
+  border-color: #fca5a5 !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(220, 38, 38, 0.35) !important;
+}
+
+.mandado-btn-red *,
+.light .mandado-btn-red * {
+  color: #ffffff !important;
+}
+
+.mandado-btn-red:hover,
+.light .mandado-btn-red:hover {
+  background: #ef4444 !important;
+  border-color: #fecaca !important;
+  box-shadow: 0 6px 16px rgba(220, 38, 38, 0.45) !important;
+}
+
+.light .mandado-btn-red {
+  border-color: #991b1b !important;
+}
+
+/* Verde-água / Ciano - Google Workspace */
+.mandado-btn-teal,
+.light .mandado-btn-teal {
+  background: #0d9488 !important;
+  background-image: none !important;
+  border-color: #5eead4 !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(13, 148, 136, 0.35) !important;
+}
+
+.mandado-btn-teal *,
+.light .mandado-btn-teal * {
+  color: #ffffff !important;
+}
+
+.mandado-btn-teal:hover,
+.light .mandado-btn-teal:hover {
+  background: #14b8a6 !important;
+  border-color: #99f6e4 !important;
+  box-shadow: 0 6px 16px rgba(13, 148, 136, 0.45) !important;
+}
+
+.light .mandado-btn-teal {
+  border-color: #115e59 !important;
+}
+
+/* Rosa-rubi / Carmesim - Feriados / Excluir */
+.mandado-btn-rose,
+.light .mandado-btn-rose {
+  background: #e11d48 !important;
+  background-image: none !important;
+  border-color: #fda4af !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(225, 29, 72, 0.35) !important;
+}
+
+.mandado-btn-rose *,
+.light .mandado-btn-rose * {
+  color: #ffffff !important;
+}
+
+.mandado-btn-rose:hover,
+.light .mandado-btn-rose:hover {
+  background: #f43f5e !important;
+  border-color: #fecdd3 !important;
+  box-shadow: 0 6px 16px rgba(225, 29, 72, 0.45) !important;
+}
+
+.light .mandado-btn-rose {
+  border-color: #9f1239 !important;
+}
+
+/* Índigo - Modo Escuro / Menu / Entrar */
+.mandado-btn-indigo,
+.light .mandado-btn-indigo {
+  background: #4f46e5 !important;
+  background-image: none !important;
+  border-color: #a5b4fc !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.35) !important;
+}
+
+.mandado-btn-indigo *,
+.light .mandado-btn-indigo * {
+  color: #ffffff !important;
+}
+
+.mandado-btn-indigo:hover,
+.light .mandado-btn-indigo:hover {
+  background: #6366f1 !important;
+  border-color: #c7d2fe !important;
+  box-shadow: 0 6px 16px rgba(79, 70, 229, 0.45) !important;
+}
+
+.light .mandado-btn-indigo {
+  border-color: #3730a3 !important;
+}
