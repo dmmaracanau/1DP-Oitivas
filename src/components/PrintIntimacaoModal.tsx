@@ -255,10 +255,10 @@ Policial encarregado: ___________________________________ em ______/______/_____
   return (
     <>
       <div 
-        className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/80 backdrop-blur-sm overflow-y-auto"
+        className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/80 backdrop-blur-sm overflow-y-auto print-modal-backdrop"
         // Note: Backdrop click close removed per user specification
       >
-        <div className="bg-[#120f1e] border-2 border-purple-900/60 rounded-3xl w-[95vw] max-w-[95vw] h-[95vh] max-h-[95vh] overflow-hidden shadow-2xl shadow-purple-950/80 my-auto flex flex-col">
+        <div className="bg-[#120f1e] border-2 border-purple-900/60 rounded-3xl w-[95vw] max-w-[95vw] h-[95vh] max-h-[95vh] overflow-hidden shadow-2xl shadow-purple-950/80 my-auto flex flex-col print-modal-container">
           
           {/* Modal Controls Header (Hidden in Print) */}
           <div className="p-4 border-b-2 border-purple-900/40 bg-[#161226] flex items-center justify-between no-print shrink-0 flex-wrap gap-2">
@@ -536,56 +536,56 @@ Policial encarregado: ___________________________________ em ______/______/_____
           )}
 
           {/* PRINTABLE MANDADO SHEET CONTAINER */}
-          <div className="p-4 sm:p-8 bg-[#0b0914] overflow-y-auto flex-1 flex justify-center items-start print:p-0 print:m-0 print:bg-white print:overflow-visible">
+          <div className="p-4 sm:p-8 bg-[#0b0914] overflow-y-auto flex-1 flex justify-center items-start print-sheet-scroller">
             
-            {/* Exact A4 Sheet Layout */}
+            {/* Exact A4 Sheet Layout matching generateMandadoPdf */}
             <div 
               id="mandado-a4-sheet"
-              className="w-full max-w-[210mm] min-h-[297mm] bg-white text-black px-10 py-8 sm:px-12 sm:py-10 shadow-2xl print:shadow-none print:w-full print:max-w-none print:min-h-0 print:p-0 flex flex-col justify-between"
-              style={{ fontFamily: '"Arial", "Helvetica", sans-serif', color: '#000000', lineHeight: '1.45' }}
+              className="w-full max-w-[210mm] min-h-[297mm] bg-white text-black px-8 py-6 sm:px-[22mm] sm:pt-[16mm] sm:pb-[12mm] shadow-2xl print-page flex flex-col justify-between"
+              style={{ fontFamily: '"Helvetica", "Arial", sans-serif', color: '#000000', lineHeight: '1.42' }}
             >
               {/* Top Area: Header + Body Content */}
-              <div className={additionalInfo.trim() ? 'space-y-4' : 'space-y-5'}>
+              <div className={additionalInfo.trim() ? 'space-y-3.5' : 'space-y-4'}>
                 
-                {/* 1. Official Header at 80% Scale */}
-                <OfficialCeHeader scale={80} className="mb-3" />
+                {/* 1. Official Header (148mm / 166mm ≈ 89%) */}
+                <OfficialCeHeader scale={89} className="mb-2" />
 
                 {/* 2. Document Title and Intimation Number */}
                 <div className="text-center pt-1 pb-1">
-                  <h1 className="text-[17px] font-black tracking-wide uppercase text-black font-sans">
+                  <h1 className="text-[14.5pt] font-bold tracking-normal uppercase text-black leading-tight">
                     MANDADO DE INTIMAÇÃO
                   </h1>
-                  <h2 className="text-[13px] font-black tracking-wide uppercase text-black font-sans mt-0.5">
-                    INTIMAÇÃO {intimationNumber || `01/${currentYear}`}
+                  <h2 className="text-[12pt] font-bold tracking-normal uppercase text-black mt-1 leading-tight">
+                    INTIMAÇÃO {(intimationNumber || `01/${currentYear}`).toUpperCase()}
                   </h2>
                 </div>
 
                 {/* 3. References Block */}
-                <div className="space-y-1 text-[12px] font-bold text-black font-sans">
+                <div className="space-y-1 text-[9.5pt] text-black pt-1">
                   <p>
                     <span className="font-bold">Ref.: </span>
-                    <span className="font-semibold text-black tracking-normal">
+                    <span className="font-normal text-black">
                       {procedureRef || '_______________________'}
                     </span>
                   </p>
                   <p>
                     <span className="font-bold">OIP: </span>
-                    <span className="font-bold text-black tracking-wider">
+                    <span className="font-normal text-black">
                       {oipInitials || '____________'}
                     </span>
                   </p>
                 </div>
 
                 {/* 4. Official Opening */}
-                <p className="text-[12px] text-justify leading-relaxed text-black">
+                <p className="text-[9.5pt] text-justify leading-[1.42] text-black pt-1">
                   A Polícia Civil do Estado do Ceará, por intermédio do Delegado de Polícia Civil abaixo assinado, no uso de suas atribuições legais,
                 </p>
 
                 {/* 5. Determination & Intimation Details (Com Nome em Negrito e Sublinhado, Endereço em Negrito e Telefone em Negrito) */}
-                <p className="text-[12px] text-justify leading-relaxed text-black">
+                <p className="text-[9.5pt] text-justify leading-[1.45] text-black">
                   <strong className="font-bold">DETERMINA</strong>, ao(à) Oficial(a) Investigador(a) de Polícia Civil ou a quem este mandado for entregue, que proceda à <strong className="font-bold">INTIMAÇÃO</strong> de:{' '}
                   <span className="font-bold uppercase underline underline-offset-2">
-                    {personName || '______________________________________________________'}
+                    {(personName || '______________________________________________________').toUpperCase()}
                   </span>,{' '}
                   residente em:{' '}
                   <strong className="font-bold">
@@ -594,23 +594,23 @@ Policial encarregado: ___________________________________ em ______/______/_____
                   telefone:{' '}
                   <strong className="font-bold">
                     {phone || '(  ) __________-_________'}
-                  </strong>, para comparecer à <strong className="font-bold">1ª DELEGACIA DE POLICIA CIVIL DE MARACANAÚ</strong>, situado(a) na <strong className="font-bold">AVENIDA VI, Nº 410, CONJUNTO JEREISSATE I, CEP 61.900-670, MARACANAÚ/CE, tel. (85) 3101-7344</strong>.
+                  </strong>, para comparecer à <strong className="font-bold">1ª DELEGACIA DE POLICIA CIVIL DE MARACANAÚ</strong>, situado(a) na <strong className="font-bold">AVENIDA VI, Nº 410, CONJUNTO JEREISSATE I, CEP 61.900-670, MARACANAÚ/CE, tel. (85) 3101-7344.</strong>
                 </p>
 
                 {/* 5.1 Additional Information (Optional block inserted right after address and before date/time) */}
                 {additionalInfo.trim() && (
-                  <div className="text-black space-y-0.5">
-                    <p className="text-[13.5px] font-bold leading-snug">
+                  <div className="text-black space-y-0.5 pt-0.5">
+                    <p className="text-[10.5pt] font-bold leading-snug">
                       Informações Adicionais:
                     </p>
-                    <p className="text-[13.5px] font-bold text-justify leading-relaxed whitespace-pre-line">
+                    <p className="text-[10.5pt] font-bold text-justify leading-[1.42] whitespace-pre-line">
                       {additionalInfo.trim()}
                     </p>
                   </div>
                 )}
 
                 {/* 6. Date and Time of Hearing (Com Data e Horário em Negrito e Sublinhados) */}
-                <p className="text-[12px] text-justify leading-relaxed text-black">
+                <p className="text-[9.5pt] text-justify leading-[1.45] text-black">
                   O intimado deverá comparecer no dia{' '}
                   <span className="font-bold underline underline-offset-2">
                     {dateFormatted}
@@ -621,66 +621,73 @@ Policial encarregado: ___________________________________ em ______/______/_____
                 </p>
 
                 {/* 7. Instructions & Tentativa de Intimação */}
-                <div className="text-center pt-2 space-y-1">
-                  <p className="text-[12px] font-black uppercase tracking-wider text-black font-sans">
+                <div className="text-center pt-1.5 space-y-1">
+                  <p className="text-[10pt] font-bold uppercase tracking-normal text-black">
                     TRAZER DOCUMENTO DE IDENTIFICAÇÃO E VIA DA INTIMAÇÃO.
                   </p>
-                  <p className="text-[12px] font-black uppercase tracking-wider text-black font-sans">
+                  <p className="text-[10pt] font-bold uppercase tracking-normal text-black">
                     {attemptNumber}ª TENTATIVA DE INTIMAÇÃO
                   </p>
                 </div>
 
                 {/* 8. Delegate Signature Block (com o Delegado Selecionado) */}
-                <div className="pt-4 pb-1 text-center flex flex-col items-center">
-                  <p className="text-[12px] text-left w-full pl-6 mb-5 font-normal">
+                <div className="pt-2 pb-1 text-center flex flex-col items-center">
+                  <p className="text-[9.5pt] text-left w-full mb-7 font-normal text-black">
                     Atenciosamente,
                   </p>
-                  <div className="w-72 border-t border-black pt-1 mt-5 text-center">
-                    <p className="text-[12px] font-bold text-black uppercase leading-tight">
-                      {officerName || 'Fernando Moretto Nachtigall'}
+                  <div className="w-[75mm] border-t border-black pt-1.5 mt-4 text-center">
+                    <p className="text-[10pt] font-bold text-black uppercase leading-tight">
+                      {(officerName || 'Fernando Moretto Nachtigall').toUpperCase()}
                     </p>
-                    <p className="text-[11px] text-zinc-800 leading-tight">
+                    <p className="text-[8.5pt] text-black font-normal leading-tight mt-0.5">
                       {officerMatricula ? `${officerMatricula} - ` : ''}{officerCargo || 'Delegado de Polícia Civil'}
                     </p>
                   </div>
                 </div>
 
                 {/* 9. Lower Return Receipt Section (Preenchível pelo OIP) */}
-                <div className="pt-2.5 border-t border-zinc-300 text-[11px] leading-relaxed text-black space-y-1.5 font-sans">
+                <div className="pt-2.5 border-t border-[#b4b4b4] text-[8.5pt] leading-[1.45] text-black space-y-1">
                   
-                  <p className="font-semibold">
+                  <p className="font-bold">
                     INTIMADO(A): Recebi uma via deste mandado em _____/______/_______
                   </p>
                   
-                  <p>
-                    Assinatura Intimado(a): _________________________________________
+                  <p className="font-normal">
+                    Assinatura Intimado(a): ____________________________________________________
                   </p>
 
                   {/* Checkbox Options */}
-                  <div className="grid grid-cols-2 gap-y-0.5 pt-1 text-[10.5px]">
+                  <div className="grid grid-cols-2 gap-y-0.5 pt-0.5 text-[8pt]">
                     <div>( &nbsp; ) Não reside no endereço.</div>
                     <div>( &nbsp; ) Pessoa não foi encontrada.</div>
                     <div>( &nbsp; ) Endereço inexistente.</div>
                     <div>( &nbsp; ) Recusou-se a assinar ou a receber.</div>
                   </div>
 
-                  <p className="pt-1.5">
+                  <p className="pt-1 text-[8pt]">
                     Policial encarregado: ___________________________________ em ______/______/_______
                   </p>
                 </div>
 
               </div>
 
-              {/* Bottom Area: Standardized Official Footer */}
-              <div className="pt-4 mt-2 border-t border-zinc-400 text-center font-sans">
-                <p className="text-[10px] font-bold text-zinc-900 leading-tight">
+              {/* Bottom Area: Standardized Official Footer matching PDF */}
+              <div className="pt-2.5 mt-4 border-t border-[#c8c8c8] text-center">
+                <p className="text-[8pt] font-bold text-black leading-tight">
                   1ª Delegacia de Maracanaú – Polícia Civil do Estado do Ceará
                 </p>
-                <p className="text-[9px] text-zinc-700 leading-tight mt-0.5">
-                  Av. VI, 410, Jereissati I, Maracanaú/CE, CEP: 61.900-670, Fone: (85) 3101-7344 | Email: 1dpmaracanau@pc.ce.gov.br | Site: www.policiacivil.ce.gov.br
+                <p className="text-[7.5pt] text-black leading-tight mt-0.5">
+                  Av. VI, 410, Jereissati I, Maracanaú/CE, CEP: 61.900-670, Fone: (85) 3101-7344
                 </p>
-                {/* Bottom decorative color bar of Ceará */}
-                <div className="w-full h-1.5 bg-gradient-to-r from-[#008643] via-[#f9b233] to-[#008643] mt-1.5 rounded-full" />
+                <p className="text-[7.5pt] text-black leading-tight mt-0.5">
+                  Email: 1dpmaracanau@pc.ce.gov.br &nbsp;|&nbsp; Site: www.policiacivil.ce.gov.br
+                </p>
+                {/* Bottom decorative color bar of Ceará (35% green, 30% gold, 35% green) */}
+                <div className="w-full h-[1.2mm] mt-1.5 flex overflow-hidden">
+                  <div className="h-full" style={{ width: '35%', backgroundColor: '#008643' }} />
+                  <div className="h-full" style={{ width: '30%', backgroundColor: '#f9b233' }} />
+                  <div className="h-full" style={{ width: '35%', backgroundColor: '#008643' }} />
+                </div>
               </div>
 
             </div>

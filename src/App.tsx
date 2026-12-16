@@ -663,7 +663,7 @@ export default function App() {
   const activePrintReadOnly = isViewer || (activePrintOitiva ? !canEditOitiva(activePrintOitiva) : false);
 
   return (
-    <div className="min-h-screen bg-[#09080E] text-zinc-100 flex flex-col selection:bg-purple-500 selection:text-white">
+    <div className="min-h-screen bg-[#09080E] text-zinc-100 flex flex-col selection:bg-purple-500 selection:text-white print:bg-white print:text-black print:min-h-0">
       
       {/* Top Navigation */}
       <Navbar
@@ -693,7 +693,7 @@ export default function App() {
       />
 
       {/* Main Container with Pull-To-Refresh Gesture */}
-      <main className="flex-1 w-full pb-24 sm:pb-8">
+      <main className={`flex-1 w-full pb-24 sm:pb-8 ${(isPrintIntimacaoModalOpen || isPrintModalOpen) ? 'no-print' : ''}`}>
         <PullToRefresh onRefresh={handlePullToRefresh}>
           {/* Quick summary stats & filter bar (Separado por Mês de Visualização) */}
           <StatsBar
