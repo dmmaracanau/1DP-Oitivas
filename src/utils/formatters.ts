@@ -541,35 +541,42 @@ const PORTUGUESE_MONTH_MAP: Record<string, string> = {
 };
 
 /**
- * Converte datas nos formatos YYYY-MM-DD, DD/MM/AAAA, DD.MM.AA ou por extenso ("2 de dezembro de 2026")
- * para o padrão compacto "DD.MM.YY" (ex: "02.12.26").
+ * Converte datas nos formatos YYYY-MM-DD, DD/MM/AAAA, DD.MM.AA ou por extenso ("5 de dezembro de 2026")
+ * para o padrão completo "DD.MM.YYYY" (ex: "05.12.2026").
  */
-export function formatDateFileDDMMYY(
+export function formatDateFileDDMMYYYY(
   dateRaw?: string | null,
   dateExtenso?: string | null
 ): string {
+  const expandYear = (rawYear: string): string => {
+    const clean = rawYear.trim();
+    if (clean.length === 4) return clean;
+    if (clean.length === 2) return `20${clean}`;
+    return clean.padStart(4, '20');
+  };
+
   const tryParse = (input?: string | null): string | null => {
     if (!input) return null;
     const trimmed = input.trim();
     if (!trimmed) return null;
 
-    // 1. Extenso em português: "02 de dezembro de 2026" ou "2 de dezembro de 2026"
+    // 1. Extenso em português: "05 de dezembro de 2026" ou "5 de dezembro de 2026"
     const extensoMatch = trimmed.match(/^(\d{1,2})\s+de\s+([a-zA-ZçÇ]+)\s+de\s+(\d{2,4})$/i);
     if (extensoMatch) {
       const dd = extensoMatch[1].padStart(2, '0');
       const monthKey = extensoMatch[2].toLowerCase();
       const mm = PORTUGUESE_MONTH_MAP[monthKey];
-      const yy = extensoMatch[3].slice(-2).padStart(2, '0');
-      if (mm) return `${dd}.${mm}.${yy}`;
+      const yyyy = expandYear(extensoMatch[3]);
+      if (mm) return `${dd}.${mm}.${yyyy}`;
     }
 
     // 2. ISO: "YYYY-MM-DD"
     const isoMatch = trimmed.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
     if (isoMatch) {
-      const yy = isoMatch[1].slice(-2);
+      const yyyy = isoMatch[1];
       const mm = isoMatch[2].padStart(2, '0');
       const dd = isoMatch[3].padStart(2, '0');
-      return `${dd}.${mm}.${yy}`;
+      return `${dd}.${mm}.${yyyy}`;
     }
 
     // 3. BR / Pontuado: "DD/MM/YYYY", "DD/MM/YY", "DD.MM.YYYY", "DD.MM.YY"
@@ -577,8 +584,8 @@ export function formatDateFileDDMMYY(
     if (brMatch) {
       const dd = brMatch[1].padStart(2, '0');
       const mm = brMatch[2].padStart(2, '0');
-      const yy = brMatch[3].slice(-2).padStart(2, '0');
-      return `${dd}.${mm}.${yy}`;
+      const yyyy = expandYear(brMatch[3]);
+      return `${dd}.${mm}.${yyyy}`;
     }
 
     return null;
@@ -594,8 +601,8 @@ export function formatDateFileDDMMYY(
   const now = new Date();
   const dd = String(now.getDate()).padStart(2, '0');
   const mm = String(now.getMonth() + 1).padStart(2, '0');
-  const yy = String(now.getFullYear()).slice(-2);
-  return `${dd}.${mm}.${yy}`;
+  const yyyy = String(now.getFullYear());
+  return `${dd}.${mm}.${yyyy}`;
 }
 
 export interface OitivaPdfFileNameParams {
@@ -610,8 +617,8 @@ export interface OitivaPdfFileNameParams {
 
 /**
  * Monta o nome padronizado para PDFs de oitiva baixados:
- * "Nome da Oitiva - XX.XX.XX - Of. XXX.XXXX-INICIAIS - Xa Tentativa.pdf"
- * Ex: "João - 02.12.26 - Of. 200.2026-HHCC - 1a Tentativa.pdf"
+ * "Intimação de Nome da Oitiva - XX.XX.XXXX - Of. XXX.XXXX-Iniciais - Xa Tentativa.pdf"
+ * Ex: "Intimação de Carlos Pereira - 05.12.2026 - Of. 330.2026-Amorim - 2a Tentativa.pdf"
  */
 export function buildOitivaPdfFileName(params: OitivaPdfFileNameParams): string {
   const sanitizeSegment = (val: string): string =>
@@ -622,9 +629,13 @@ export function buildOitivaPdfFileName(params: OitivaPdfFileNameParams): string 
       .replace(/[. ]+$/, '');
 
   const cleanPerson = sanitizeSegment(params.personName || '') || 'Oitiva';
-  const datePart = formatDateFileDDMMYY(params.date, params.dateFormatted);
+  const personSegment = /^intima[cç][aã]o\s+de\s+/i.test(cleanPerson)
+    ? cleanPerson
+    : `Intimação de ${cleanPerson}`;
 
-  // Número do Ofício / Intimação (ex: "200/2026" -> "200.2026")
+  const datePart = formatDateFileDDMMYYYY(params.date, params.dateFormatted);
+
+  // Número do Ofício / Intimação (ex: "330/2026" -> "330.2026")
   const displayNum = formatIntimationNumberDisplay(params.intimationNumber);
   const strippedNum = displayNum
     .replace(/^(?:intima[cç][aã]o|of[ií]cio|of\.?)\s*(?:n[º°o.]?\s*)?/i, '')
@@ -635,20 +646,22 @@ export function buildOitivaPdfFileName(params: OitivaPdfFileNameParams): string 
     .replace(/\s+/g, ' ')
     .trim() || `01.${new Date().getFullYear()}`;
 
-  // Iniciais do OIP (ex: "H.H.C.C" -> "HHCC")
+  // Iniciais salvas do usuário (preserva maiúsculas/minúsculas como "Amorim" ou "HHCC"; remove pontos como em "H.H.C.C")
   const cleanInitials = (params.oipInitials || '')
-    .replace(/[^a-zA-Z0-9À-ÿ]/g, '')
-    .toUpperCase();
+    .replace(/[.]/g, '')
+    .replace(/[_<>:"/\\|?*\x00-\x1F]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 
   const alreadyHasInitials =
     Boolean(cleanInitials) &&
-    dotNum.toUpperCase().endsWith(`-${cleanInitials}`);
+    dotNum.toLowerCase().endsWith(`-${cleanInitials.toLowerCase()}`);
 
   const ofSegment = cleanInitials && !alreadyHasInitials
     ? `Of. ${dotNum}-${cleanInitials}`
     : `Of. ${dotNum}`;
 
-  // Tentativa (ex: "1a Tentativa")
+  // Tentativa (ex: "2a Tentativa")
   const attempt =
     typeof params.attemptNumber === 'number' &&
     Number.isFinite(params.attemptNumber) &&
@@ -659,8 +672,8 @@ export function buildOitivaPdfFileName(params: OitivaPdfFileNameParams): string 
 
   const cleanSuffix = params.suffix ? sanitizeSegment(params.suffix) : '';
   const baseName = cleanSuffix
-    ? `${cleanPerson} - ${datePart} - ${ofSegment} - ${attemptSegment} - ${cleanSuffix}`
-    : `${cleanPerson} - ${datePart} - ${ofSegment} - ${attemptSegment}`;
+    ? `${personSegment} - ${datePart} - ${ofSegment} - ${attemptSegment} - ${cleanSuffix}`
+    : `${personSegment} - ${datePart} - ${ofSegment} - ${attemptSegment}`;
 
   return `${baseName}.pdf`;
 }
