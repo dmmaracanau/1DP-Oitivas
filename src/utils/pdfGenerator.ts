@@ -5,7 +5,8 @@ import {
   formatAddressCompleto, 
   resolveOipInitials,
   calculateAttemptNumber,
-  formatIntimationNumberDisplay
+  formatIntimationNumberDisplay,
+  buildOitivaPdfFileName
 } from './formatters';
 import { delegadoService } from '../services/delegadoService';
 
@@ -18,6 +19,7 @@ export interface MandadoPdfData {
   address: string;
   phone: string;
   additionalInfo?: string; // Informações adicionais inseridas abaixo do endereço e antes do comparecimento
+  dateRaw?: string; // Data original YYYY-MM-DD para nome de arquivo
   dateFormatted: string;
   timeFormatted: string;
   officerName: string;
@@ -58,6 +60,7 @@ export function extractMandadoData(oitiva: Oitiva, user?: UserProfile | null): M
     address: formatAddressCompleto(oitiva),
     phone: oitiva.phone || '',
     additionalInfo: oitiva.intimationAdditionalInfo || '',
+    dateRaw: oitiva.date || '',
     dateFormatted: formatDateExtenso(oitiva.date),
     timeFormatted: oitiva.time || '',
     officerName: offName,
@@ -493,15 +496,31 @@ export async function generateMandadoPdf(data: MandadoPdfData): Promise<jsPDF> {
 
 export async function downloadMandadoPdf(data: MandadoPdfData, fileName?: string): Promise<void> {
   const doc = await generateMandadoPdf(data);
-  const cleanName = data.personName ? data.personName.replace(/[^a-zA-Z0-9]/g, '_') : 'Intimacao';
-  const name = fileName || `Mandado_Intimacao_${cleanName}.pdf`;
+  const name =
+    fileName ||
+    buildOitivaPdfFileName({
+      personName: data.personName,
+      date: data.dateRaw,
+      dateFormatted: data.dateFormatted,
+      intimationNumber: data.intimationNumber,
+      oipInitials: data.oipInitials,
+      attemptNumber: data.attemptNumber
+    });
   doc.save(name);
 }
 
 export async function getMandadoPdfFile(data: MandadoPdfData, fileName?: string): Promise<File> {
   const doc = await generateMandadoPdf(data);
-  const cleanName = data.personName ? data.personName.replace(/[^a-zA-Z0-9]/g, '_') : 'Intimacao';
-  const name = fileName || `Mandado_Intimacao_${cleanName}.pdf`;
+  const name =
+    fileName ||
+    buildOitivaPdfFileName({
+      personName: data.personName,
+      date: data.dateRaw,
+      dateFormatted: data.dateFormatted,
+      intimationNumber: data.intimationNumber,
+      oipInitials: data.oipInitials,
+      attemptNumber: data.attemptNumber
+    });
   const blob = doc.output('blob');
   return new File([blob], name, { type: 'application/pdf' });
 }
@@ -519,12 +538,15 @@ export interface TermoScheduleAttempt {
 export interface TermoNaoComparecimentoPdfData {
   procedureRef: string;
   oipInitials?: string;
+  intimationNumber?: string;
+  attemptNumber?: number;
   personName: string;
   cpf?: string;
   rg?: string;
   address?: string;
   phone?: string;
   role?: string;
+  dateRaw?: string;
   dateFormatted: string;
   timeFormatted: string;
   scheduleAttempts?: TermoScheduleAttempt[];
@@ -825,15 +847,33 @@ export async function generateTermoNaoComparecimentoPdf(data: TermoNaoComparecim
 
 export async function downloadTermoNaoComparecimentoPdf(data: TermoNaoComparecimentoPdfData, fileName?: string): Promise<void> {
   const doc = await generateTermoNaoComparecimentoPdf(data);
-  const cleanName = data.personName ? data.personName.replace(/[^a-zA-Z0-9]/g, '_') : 'Termo';
-  const name = fileName || `Termo_Nao_Comparecimento_${cleanName}.pdf`;
+  const name =
+    fileName ||
+    buildOitivaPdfFileName({
+      personName: data.personName,
+      date: data.dateRaw,
+      dateFormatted: data.dateFormatted,
+      intimationNumber: data.intimationNumber,
+      oipInitials: data.oipInitials,
+      attemptNumber: data.attemptNumber,
+      suffix: 'Termo Nao Comparecimento'
+    });
   doc.save(name);
 }
 
 export async function getTermoNaoComparecimentoPdfFile(data: TermoNaoComparecimentoPdfData, fileName?: string): Promise<File> {
   const doc = await generateTermoNaoComparecimentoPdf(data);
-  const cleanName = data.personName ? data.personName.replace(/[^a-zA-Z0-9]/g, '_') : 'Termo';
-  const name = fileName || `Termo_Nao_Comparecimento_${cleanName}.pdf`;
+  const name =
+    fileName ||
+    buildOitivaPdfFileName({
+      personName: data.personName,
+      date: data.dateRaw,
+      dateFormatted: data.dateFormatted,
+      intimationNumber: data.intimationNumber,
+      oipInitials: data.oipInitials,
+      attemptNumber: data.attemptNumber,
+      suffix: 'Termo Nao Comparecimento'
+    });
   const blob = doc.output('blob');
   return new File([blob], name, { type: 'application/pdf' });
 }

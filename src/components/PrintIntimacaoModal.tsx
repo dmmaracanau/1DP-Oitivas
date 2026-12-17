@@ -18,7 +18,8 @@ import {
   resolveOipInitials, 
   formatAddressCompleto,
   calculateAttemptNumber,
-  formatIntimationNumberDisplay
+  formatIntimationNumberDisplay,
+  buildOitivaPdfFileName
 } from '../utils/formatters';
 import { OfficialCeHeader } from './OfficialCeHeader';
 import { DelegadoSelectorModal } from './DelegadoSelectorModal';
@@ -176,6 +177,7 @@ export const PrintIntimacaoModal: React.FC<PrintIntimacaoModalProps> = ({
       address,
       phone,
       additionalInfo: additionalInfo.trim(),
+      dateRaw: oitiva.date || '',
       dateFormatted,
       timeFormatted,
       officerName,
@@ -183,8 +185,14 @@ export const PrintIntimacaoModal: React.FC<PrintIntimacaoModalProps> = ({
       officerCargo
     };
 
-    const cleanName = personName ? personName.replace(/[^a-zA-Z0-9]/g, '_') : 'Intimacao';
-    const fileName = `Mandado_Intimacao_${cleanName}.pdf`;
+    const fileName = buildOitivaPdfFileName({
+      personName,
+      date: oitiva.date,
+      dateFormatted,
+      intimationNumber: finalNumber,
+      oipInitials,
+      attemptNumber: attempt
+    });
     await downloadMandadoPdf(data, fileName);
     
     setDownloaded(true);
@@ -212,7 +220,24 @@ export const PrintIntimacaoModal: React.FC<PrintIntimacaoModalProps> = ({
     if (!readOnly && onMarkIntimationSent && oitiva) {
       onMarkIntimationSent(oitiva.id);
     }
+    const previousTitle = document.title;
+    const pdfBaseTitle = buildOitivaPdfFileName({
+      personName,
+      date: oitiva.date,
+      dateFormatted,
+      intimationNumber,
+      oipInitials,
+      attemptNumber
+    }).replace(/\.pdf$/i, '');
+
+    document.title = pdfBaseTitle;
+    const restoreTitle = () => {
+      document.title = previousTitle;
+      window.removeEventListener('afterprint', restoreTitle);
+    };
+    window.addEventListener('afterprint', restoreTitle);
     window.print();
+    setTimeout(restoreTitle, 1500);
   };
 
   const handleCopyText = () => {

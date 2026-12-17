@@ -27,6 +27,9 @@ import {
   formatDateBR,
   resolveOipInitials,
   extractOitivaScheduleAttempts,
+  calculateAttemptNumber,
+  formatIntimationNumberDisplay,
+  buildOitivaPdfFileName,
   OitivaScheduleAttempt
 } from '../utils/formatters';
 import { 
@@ -327,12 +330,15 @@ export const TermoNaoComparecimentoModal: React.FC<TermoNaoComparecimentoModalPr
     return {
       procedureRef,
       oipInitials: currentInitials,
+      intimationNumber: formatIntimationNumberDisplay(oitiva.intimationNumber),
+      attemptNumber: calculateAttemptNumber(oitiva),
       personName: oitiva.personName || 'Não informado',
       cpf: oitiva.cpf,
       rg: oitiva.rg,
       address: formatAddressCompleto(oitiva),
       phone: oitiva.phone,
       role: oitiva.role || 'Declarante',
+      dateRaw: oitiva.date || '',
       dateFormatted: formatDateExtenso(oitiva.date),
       timeFormatted: oitiva.time || '',
       scheduleAttempts: scheduleAttempts.map(att => ({
@@ -364,8 +370,16 @@ export const TermoNaoComparecimentoModal: React.FC<TermoNaoComparecimentoModalPr
     setIsGenerating(true);
     try {
       const data = buildPdfData();
-      const cleanPerson = oitiva.personName ? oitiva.personName.replace(/[^a-zA-Z0-9]/g, '_') : 'Oitiva';
-      await downloadTermoNaoComparecimentoPdf(data, `Termo_Nao_Comparecimento_${cleanPerson}.pdf`);
+      const fileName = buildOitivaPdfFileName({
+        personName: data.personName,
+        date: data.dateRaw,
+        dateFormatted: data.dateFormatted,
+        intimationNumber: data.intimationNumber,
+        oipInitials: data.oipInitials,
+        attemptNumber: data.attemptNumber,
+        suffix: 'Termo Nao Comparecimento'
+      });
+      await downloadTermoNaoComparecimentoPdf(data, fileName);
     } catch (err) {
       console.error('Erro ao gerar termo de não comparecimento em PDF:', err);
     } finally {

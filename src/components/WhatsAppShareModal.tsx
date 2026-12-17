@@ -28,7 +28,8 @@ import {
   formatAddressCompleto,
   resolveOipInitials,
   calculateAttemptNumber,
-  formatIntimationNumberDisplay
+  formatIntimationNumberDisplay,
+  buildOitivaPdfFileName
 } from '../utils/formatters';
 import { 
   extractMandadoData, 
@@ -197,6 +198,7 @@ export const WhatsAppShareModal: React.FC<WhatsAppShareModalProps> = ({
       address: address || base.address,
       phone,
       additionalInfo: additionalInfo.trim(),
+      dateRaw: date || oitiva.date || '',
       dateFormatted: dateFormatted || base.dateFormatted,
       timeFormatted: time,
       officerName,
@@ -262,8 +264,14 @@ export const WhatsAppShareModal: React.FC<WhatsAppShareModalProps> = ({
       saveIntimationNumberInBackground(num, attempt);
 
       const data = getMandadoData(num, attempt);
-      const cleanName = data.personName ? data.personName.replace(/[^a-zA-Z0-9]/g, '_') : 'Intimacao';
-      const fileName = `Mandado_Intimacao_${cleanName}.pdf`;
+      const fileName = buildOitivaPdfFileName({
+        personName: data.personName,
+        date: data.dateRaw,
+        dateFormatted: data.dateFormatted,
+        intimationNumber: data.intimationNumber,
+        oipInitials: data.oipInitials,
+        attemptNumber: data.attemptNumber
+      });
       await downloadMandadoPdf(data, fileName);
       setLastAction('pdf');
       showMsg('Mandado de Intimação em PDF baixado com sucesso!', 'success');
@@ -300,8 +308,14 @@ export const WhatsAppShareModal: React.FC<WhatsAppShareModalProps> = ({
     saveIntimationNumberInBackground(num, attempt);
 
     const data = getMandadoData(num, attempt);
-    const cleanName = data.personName ? data.personName.replace(/[^a-zA-Z0-9]/g, '_') : 'Intimacao';
-    const fileName = `Mandado_Intimacao_${cleanName}.pdf`;
+    const fileName = buildOitivaPdfFileName({
+      personName: data.personName,
+      date: data.dateRaw,
+      dateFormatted: data.dateFormatted,
+      intimationNumber: data.intimationNumber,
+      oipInitials: data.oipInitials,
+      attemptNumber: data.attemptNumber
+    });
 
     try {
       // 1. Download the PDF directly
